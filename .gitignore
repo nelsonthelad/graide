@@ -1,0 +1,41 @@
+# macOS metadata
+.DS_Store
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Local credentials and settings
+.env
+.env.*
+!.env.example
+
+# Bulk image data and derived inputs (retain directory placeholders)
+/data/raw/psa_scans/*
+!/data/raw/psa_scans/.gitkeep
+/data/raw/phone_photos/*
+!/data/raw/phone_photos/.gitkeep
+/data/interim/*
+!/data/interim/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+
+# Model artifacts
+/models/checkpoints/*
+!/models/checkpoints/.gitkeep
+/models/trained/*
+!/models/trained/.gitkeep
+
+# Generated outputs
+/results/metrics/*
+!/results/metrics/.gitkeep
+/results/predictions/*
+!/results/predictions/.gitkeep
+/results/visualizations/*
+!/results/visualizations/.gitkeep
