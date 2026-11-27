@@ -16,10 +16,54 @@ The project is based on the
 
 ## Current status
 
-This repository contains the project structure and documentation only. Data
-collection, models, application code, dependencies, and tests have not been
-implemented. There are no installation or run commands yet. Empty folders contain
-`.gitkeep` files so Git can preserve the structure.
+GrAIde is installable as a Python package. The smoke tests exercise the package
+and its dependencies with synthetic inputs. Data collection, model training, and
+the demo are planned. Empty folders contain `.gitkeep` files to preserve the
+structure in Git.
+
+## Setup and contributor commands
+
+The project uses Python 3.12 on Linux x86-64 and Apple Silicon macOS. Install
+[uv 0.10.12](https://github.com/astral-sh/uv/releases/tag/0.10.12), then run these
+commands from the repository root:
+
+```sh
+export UV_PROJECT_ENVIRONMENT=venv
+uv sync --locked --extra cpu
+uv run --no-sync python -c 'import graide; print(graide.__file__)'
+uv run --no-sync ruff check .
+uv run --no-sync pytest
+```
+
+`uv sync` uses Python 3.12 from `.python-version`, downloads it if needed, and
+installs GrAIde in editable mode in `venv/` along with the development tools.
+Using a visible directory avoids an editable-import issue on some macOS setups.
+Set `UV_PROJECT_ENVIRONMENT` again when opening a new shell. On Linux the CPU
+extra uses PyTorch's CPU wheels. On macOS it uses the native PyPI wheels. OpenCV
+uses the headless build (`import cv2`) so it can run without desktop GUI libraries.
+
+`pyproject.toml` declares dependency constraints, and `uv.lock` records exact
+versions and wheel hashes, including transitive dependencies. When changing a
+dependency, run `uv lock`, review the result, and commit both files. GitHub
+Actions runs the same locked CPU install, lint, and tests on pull requests and
+pushes to `main`. The checks need no datasets, model weights, or credentials.
+
+### NVIDIA GPU and Colab
+
+On Linux x86-64 with a CUDA 12.8-compatible NVIDIA driver, use the `cuda` extra
+for training. Choose one of `cpu` and `cuda` per environment.
+
+```sh
+uv sync --locked --extra cuda --no-dev
+uv run --no-sync python -c 'import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())'
+```
+
+In [Google Colab](https://research.google.com/colaboratory/runtime-version-faq.html),
+select a GPU runtime and switch to the repository root. Install the same uv
+version with `%pip install uv==0.10.12` and set the environment directory with
+`%env UV_PROJECT_ENVIRONMENT=venv`. Prefix the shell commands above with `!`.
+Run project commands through `!uv run --no-sync` to use the locked Python 3.12
+environment from notebook cells.
 
 ## Planned scope
 
@@ -74,7 +118,7 @@ implemented. There are no installation or run commands yet. Empty folders contai
 │       ├── pricing/              # Raw and graded price lookup
 │       ├── evaluation/           # Baselines, ablations, and human/photo comparisons
 │       └── app/                  # Demo interface and prediction workflow
-└── tests/                        # Future tests for the implemented pipeline
+└── tests/                        # Package smoke tests and future pipeline tests
 ```
 
 `src/graide/models/` is for model code; the top-level `models/` directory is for
@@ -104,8 +148,8 @@ code under `src/graide/`.
    from PSA Auction Prices or PriceCharting.
 
 The intended stack includes Python, OpenCV, a PyTorch-based ResNet-18 workflow,
-scikit-learn, and Google Colab GPUs. Package versions, data access methods, and
-the demo interface framework remain to be chosen during implementation.
+scikit-learn, and Google Colab GPUs. Data access methods and the demo interface
+framework remain to be chosen during implementation.
 
 ## Data organization
 
