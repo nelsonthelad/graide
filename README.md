@@ -202,8 +202,9 @@ references in `hardware/camera_holder/drawings/`.
 
 The holder is intended to support consistent camera position and card alignment
 when photographing front and back images against a plain dark background with
-even lighting. Dimensions, CAD software, materials, and fabrication settings will
-be documented once the design is made.
+even lighting. The [camera holder hardware README](hardware/camera_holder/README.md)
+documents the first editable revision, fabrication files, and the measurements
+still needed for physical validation.
 
 ## Proposal milestones
 
