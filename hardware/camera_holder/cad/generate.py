@@ -67,10 +67,13 @@ def main():
     write_drawings(drawings, d, models)
     for name, solid in models.items():
         stl = exports / f"{REVISION}-{name}.stl"
-        require(solid.exportStl(str(stl), tolerance=0.05, angularTolerance=0.12),
+        print_shape = solid
+        if name == "top-arm":
+            print_shape = solid.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, d.arm_height))
+        require(print_shape.exportStl(str(stl), tolerance=0.05, angularTolerance=0.12),
                 f"{stl.name}: meshing failed")
         check_stl(stl)
-    print(f"{REVISION}: 5 part STEPs, 1 assembly STEP, 5 watertight STLs and 3 SVG sheets")
+    print(f"{REVISION}: {len(models)} part STEPs, 1 assembly STEP, {len(models)} watertight STLs and 5 SVG sheets")
 
 
 if __name__ == "__main__":

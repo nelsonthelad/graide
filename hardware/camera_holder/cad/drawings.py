@@ -1,4 +1,4 @@
-"""Generate the three drawing sheets from the installed CadQuery geometry."""
+"""Generate dimensioned drawings from the installed CadQuery geometry."""
 
 from html import escape
 from re import sub
@@ -42,8 +42,7 @@ def top(solid, x, y, scale):
     return sub(r'transform="[^"]+"', f'transform="translate({x},{y}) scale({scale},-{scale})"', art, count=1)
 
 
-def iso(solid, x, y):
-    direction = (1, -1, 0.9)
+def iso(solid, x, y, direction=(1, -1, 0.9)):
     # OCCT's default isometric axes put positive Z down on the SVG page.
     upright = solid.rotate((0, 0, 0), direction, 180)
     art = cad_lines(upright, direction, width=555, height=550, marginLeft=24, marginTop=30)
@@ -73,37 +72,30 @@ def sheet(number, title, views):
 {views}
 {line(36, 718, 1044, 718, "rule")}
 {label(36, 743, "Millimetres  /  Do not scale drawing  /  Physical fit and capture pending")}
-{label(1044, 743, f"{number} / 03", "kicker", "end")}
+{label(1044, 743, f"{number} / 05", "kicker", "end")}
 </svg>
 '''
 
 
-def base_and_baffles(d, models):
+def tray_and_supports(d, models):
     s, x, y = 1.6, 255, 366
     left, right = x - d.base_width * s / 2, x + d.base_width * s / 2
     rear, front = y - d.base_depth * s / 2, y + d.base_depth * s / 2
-    views = label(38, 103, "BASE / TOP", "subhead") + top(models["base"], x, y, s)
+    views = label(38, 103, "UPPER TRAY / TOP", "subhead") + top(models["upper-tray"], x, y, s)
     views += hdim(left, right, rear, 143, f"{d.base_width:g}")
     views += vdim(rear, front, left, 38, f"{d.base_depth:g}")
-    views += hdim(x - d.pin_pitch * s / 2, x + d.pin_pitch * s / 2,
-                  y - d.pin_y * s, 599, f"{d.pin_pitch:g} pin pitch")
-    mat_w, mat_h = d.mat_width * s, d.mat_depth * s
-    views += (f'<rect x="{x - mat_w / 2}" y="{y - mat_h / 2}" '
-              f'width="{mat_w}" height="{mat_h}" class="datum"/>')
-    views += line(x - 14, y, x + 14, y, "datum") + line(x, y - 14, x, y + 14, "datum")
-    views += label(x + 17, y - 7, "Lens / card centre", "value")
-    views += label(x, y + 144, f"Matte insert {d.mat_width:g} × {d.mat_depth:g}", "value", "middle")
     views += label(x, 631, "Front / card loading edge", "", "middle")
-    views += notes(38, 662, "BASE", f"{d.base_height:g} thick. Four Ø{d.screw_clearance:g} through, "
+    views += notes(38, 634, "UPPER TRAY", f"{d.base_height:g} thick. Four Ø{d.screw_clearance:g} through, "
                    f"Ø{d.head_clearance:g} × {d.head_recess:g} deep recesses from underside.",
-                   f"Two Ø{d.pin_pocket:g} × {d.pin_depth:g} locating pockets, {d.pin_setback:g} from front edge.")
+                   "For the raw-card seat and adhesive LED walls, see sheet 04.",
+                   f"One Ø5 lighting-wire feed at X {d.wire_feed[0]:g}, Y {d.wire_feed[1]:g}.")
 
-    side = cq.Plane((0, 0, 0), xDir=(0, 1, 0), normal=(1, 0, 0)).toLocalCoords(models["side-baffle"])
+    side = cq.Plane((0, 0, 0), xDir=(0, 1, 0), normal=(1, 0, 0)).toLocalCoords(models["side-support"])
     x, y = 665, 563
     left = x + (d.rail_y[0] - d.post_size / 2) * s
     right = x + (d.rail_y[1] + d.post_size / 2) * s
     upper = y - d.upright_height * s
-    views += label(498, 103, "SIDE BAFFLE / OUTSIDE", "subhead") + top(side, x, y, s)
+    views += label(498, 103, "SIDE SUPPORT / OUTSIDE", "subhead") + top(side, x, y, s)
     views += vdim(upper, y, right, right + 28, f"{d.upright_height:g}")
     views += hdim(left, right, upper, upper - 25, f"{d.rail_y[1] - d.rail_y[0] + d.post_size:g}")
     views += notes(806, 179, "MOUNTING DATUMS",
@@ -111,28 +103,69 @@ def base_and_baffles(d, models):
                    f"Post centres Y {d.rail_y[0]:g} and {d.rail_y[1]:g}",
                    "Y is positive toward rear.",
                    f"Post pitch X {2 * d.upright_x:g}",
-                   f"Post pitch Y {d.rail_y[1] - d.rail_y[0]:g}")
-    views += notes(806, 354, "SIDE BAFFLE × 2",
+                   f"Post pitch Y {d.rail_y[1] - d.rail_y[0]:g}",
+                   f"Tray screw centres X ±{d.tray_mount_x:g}, Y ±{d.tray_mount_y:g}")
+    views += notes(806, 372, "SIDE SUPPORT × 2",
                    f"Posts {d.post_size:g} × {d.post_size:g}",
                    f"Web {d.web_thickness:g} thick",
                    f"Four Ø{d.insert_pilot:g} × {d.insert_depth:g} pilot holes",
                    "Two per end, centred on posts.")
-    return sheet("01", "Base and side baffles", views)
+    return sheet("01", "Upper tray and side supports", views)
 
 
-def bridge_and_guides(d, models):
-    bridge = models["camera-bridge"]
-    bb = bridge.BoundingBox()
+def shell_and_panel(d, models):
+    s, x, y = 1.6, 255, 371
+    left, right = x - d.base_width * s / 2, x + d.base_width * s / 2
+    rear, front = y - d.base_depth * s / 2, y + d.base_depth * s / 2
+    views = label(38, 103, "ELECTRONICS BASE / TOP", "subhead") + top(models["electronics-base"], x, y, s)
+    views += hdim(left, right, rear, 143, f"{d.base_width:g}")
+    views += vdim(rear, front, left, 38, f"{d.base_depth:g}")
+    sx, sy = d.s2_xy
+    tx, ty = x + sx * s, y - sy * s
+    w, h = d.s2_width * s, d.s2_length * s
+    views += f'<rect x="{tx - w / 2}" y="{ty - h / 2}" width="{w}" height="{h}" class="datum"/>'
+    views += line(tx, ty + h / 2, tx, ty + h / 2 + 15, "extension")
+    views += label(tx, ty + h / 2 + 32, "S2 Mini outline", "value", "middle")
+    views += notes(38, 550, "LOWER SHELL", f"{d.shell_height:g} high with {d.shell_wall:g} walls and "
+                   f"{d.shell_floor:g} floor. Upper tray closes the shell.",
+                   f"PCB outline {d.s2_width:g} × {d.s2_length:g} at X {sx:g}, Y {sy:g}.",
+                   f"4 × M3 inserts, Ø{d.tray_insert_pilot:g} × {d.tray_insert_depth:g} blind, Ø{d.tray_insert_od:g} entry.",
+                   f"2 × Ø{d.s2_bore:g} through standoffs on {d.s2_mount_pitch:g} centres.",
+                   f"Hole row {d.s2_mount_setback:g} from antenna end. USB faces rear.",
+                   f"Underside hex pockets {d.s2_nut_flats:g} across flats × {d.s2_nut_depth:g} deep.")
+
+    s, x, y = 8.5, 798, 296
+    w, h = d.panel_width * s / 2, d.panel_height * s / 2
+    views += label(572, 103, "REMOVABLE USB-C PANEL / REAR", "subhead")
+    views += top(models["usb-c-panel"], x, y, s)
+    views += hdim(x - w, x + w, y - h, 172, f"{d.panel_width:g}")
+    views += vdim(y - h, y + h, x + w, x + w + 29, f"{d.panel_height:g}")
+    a = d.breakout_hole_pitch * s / 2
+    b = d.panel_pitch * s / 2
+    views += hdim(x - a, x + a, y, 405, f"{d.breakout_hole_pitch:g} breakout pitch")
+    views += hdim(x - b, x + b, y, 447, f"{d.panel_pitch:g} panel pitch")
+    views += notes(572, 500, "CONNECTOR OPENING",
+                   f"{d.breakout_window_width:g} × {d.breakout_window_height:g} through, centred.",
+                   f"Inner pair Ø{d.breakout_screw_clearance:g} for the breakout.",
+                   f"Outer pair Ø{d.tray_screw_clearance:g} for fastening to shell.",
+                   f"Panel {d.panel_thickness:g} thick. Shell service notch {d.panel_cut_width:g} wide.",
+                   "Measure the connector body and inner pitch before printing.")
+    return sheet("02", "Electronics base and USB-C panel", views)
+
+
+def arm_and_plate(d, models):
+    plate = models["camera-plate"]
+    bb = plate.BoundingBox()
     window_x, window_y = d.bump_xy
     slot_x = d.phone_width / 2 + d.strap_slot_offset
     slot_left, slot_right = d.phone_xy[0] - slot_x, d.phone_xy[0] + slot_x
-    s, x, y = 1.6, 251, 211
-    views = label(38, 103, "CAMERA BRIDGE / TOP", "subhead") + top(bridge, x, y, s)
-    views += hdim(x + bb.xmin * s, x + bb.xmax * s, y - max(d.rail_y) * s - d.rail_depth * s / 2,
+    s, x, y = 1.6, 234, 207
+    views = label(38, 103, "ADJUSTABLE PHONE PLATE / TOP", "subhead") + top(plate, x, y, s)
+    views += hdim(x + bb.xmin * s, x + bb.xmax * s, y - bb.ymax * s,
                   143, f"{bb.xlen:g}")
     views += vdim(y - bb.ymax * s, y - bb.ymin * s, x + d.phone_xy[0] * s, 34, f"{bb.ylen:g}")
     views += line(x - 10, y, x + 10, y, "datum") + line(x, y - 10, x, y + 10, "datum")
-    views += notes(38, 529, "BRIDGE",
+    views += notes(38, 511, "PHONE PLATE",
                    f"{d.deck_height:g} deck with {d.rim_height:g} high retention rim and front finger relief.",
                    f"Phone pocket {d.phone_width + 2 * d.phone_gap:g} × {d.phone_length + 2 * d.phone_gap:g}; "
                    f"{d.phone_gap:g} clearance per side.",
@@ -140,57 +173,85 @@ def bridge_and_guides(d, models):
                    f"Window centre X {window_x:g}, Y {window_y:g} from lens datum.",
                    f"Four {d.strap_slot_width:g} × {d.strap_slot_length:g} slots on X {slot_left:g} and {slot_right:g}.",
                    f"Slot rows Y {d.strap_y[0]:g} and {d.strap_y[1]:g} from lens datum.",
-                   f"Four Ø{d.screw_clearance:g} mounting holes on base post pattern.")
+                   f"Four {d.screw_clearance:g} × {d.screw_clearance + 2 * d.slide_travel:g} slide slots.")
 
-    s, y = 1.45, 274
-    for name, x, width, depth, gap in (
-        ("raw", 613, d.raw_width, d.raw_length, d.raw_gap),
-        ("slab", 910, d.slab_width, d.slab_length, d.slab_gap),
-    ):
-        half_x, half_y = width / 2 + gap, depth / 2 + gap
-        bottom = y - d.pin_y * s
-        views += label(x, 103, f"{name.upper()} GUIDE / TOP", "subhead", "middle")
-        views += top(models[f"{name}-guide"], x, y, s)
-        views += hdim(x - half_x * s, x + half_x * s, y, y, f"{2 * half_x:g}")
-        right = x + (half_x + d.guide_wall) * s
-        views += vdim(y - half_y * s, y + half_y * s, x + half_x * s, right + 19, f"{2 * half_y:g}")
-        views += hdim(x - d.pin_pitch * s / 2, x + d.pin_pitch * s / 2, bottom, bottom + 29,
-                      f"{d.pin_pitch:g}")
-    views += notes(547, 529, "REMOVABLE GUIDES",
-                   f"{d.guide_height:g} thick, two Ø{d.guide_hole:g} holes per guide.",
-                   f"Edge clearance per side is {d.raw_gap:g} raw and {d.slab_gap:g} slab.",
-                   "Thumb reliefs at both ends. Lift guide before exposure.")
-    return sheet("02", "Camera bridge and alignment guides", views)
+    arm = models["top-arm"].rotate((0, 0, 0), (0, 1, 0), 180)
+    bb = arm.BoundingBox()
+    s, x, y = 1.75, 787, 258
+    views += label(553, 103, "TOP ARM / UNDERSIDE", "subhead") + top(arm, x, y, s)
+    views += hdim(x + bb.xmin * s, x + bb.xmax * s, y - bb.ymax * s, 178, f"{bb.xlen:g}")
+    views += vdim(y - bb.ymax * s, y - bb.ymin * s, x + bb.xmax * s, 1010, f"{bb.ylen:g}")
+    views += notes(553, 511, "TOP ARM",
+                   f"{d.arm_height:g} thick, mount the low-profile screw heads flush.",
+                   f"Four through holes Ø{d.screw_clearance:g} with Ø8.5 × 3.2 head recesses on top.",
+                   f"Four insert pilots Ø{d.insert_pilot:g} × {d.insert_depth:g} deep, drill side from top.",
+                   f"Pilot centres X {d.plate_mount_x[0]:g}, {d.plate_mount_x[1]:g} and Y {d.rail_y[0]:g}, {d.rail_y[1]:g}.",
+                   f"Phone plate adjusts ±{d.slide_travel:g} in Y before locking screws.")
+    return sheet("03", "Top arm and adjustable phone plate", views)
+
+
+def capture_pockets(d, models):
+    width, length = d.well_size
+    tray = models["upper-tray"]
+    views = label(38, 118, "TRAY / TOP", "subhead") + top(tray, 240, 348, 2.1)
+    views += notes(507, 135, "RAW-CARD SEAT",
+                   f"Card {d.raw_width:g} × {d.raw_length:g}. Clearance {d.raw_gap:g} per side.",
+                   f"Seat {d.raw_width+2*d.raw_gap:g} × {d.raw_length+2*d.raw_gap:g}.",
+                   f"Seat floor {d.well_height+d.raw_recess:g} below rim, liner {d.liner_height:g} thick.",
+                   "Register against left and rear edges. Lift using end scallops.")
+    views += notes(507, 295, "ADHESIVE LED MOUNT",
+                   f"Inside walls {width:g} × {length:g}, height {d.well_height:g}.",
+                   f"Two {d.strip_short:g} mm end strips and two {d.strip_long:g} mm side strips.",
+                   f"Place lower tape edge {d.strip_bottom:g} above well floor.",
+                   "LED faces point inward. Route the leads through the Ø5 hole.")
+    # Cross-section through the lens axis. The green blocks show installed strip envelopes.
+    section = tray.intersect(cq.Workplane("XY").box(width+15, 0.2, 60).val())
+    front = cq.Plane((0,0,0), xDir=(1,0,0), normal=(0,-1,0)).toLocalCoords(section)
+    x, y, scale = 245, 673, 3.5
+    views += label(38, 575, "SECTION THROUGH CARD CENTRE", "subhead") + top(front, x, y, scale)
+    for side in (-1, 1):
+        edge = side*(width-d.strip_thickness)/2 - d.strip_thickness/2
+        views += (f'<rect x="{x+edge*scale}" y="{y-(d.base_height+d.strip_bottom+d.strip_width)*scale}" '
+                  f'width="{d.strip_thickness*scale}" height="{d.strip_width*scale}" fill="#438383"/>')
+    views += notes(507, 569, "SECTION",
+                   "Teal blocks show the LED tape on the vertical faces.",
+                   f"Tape envelope {d.strip_width:g} high × {d.strip_thickness:g} inward.",
+                   "The thin liner sits in the central registration pocket.")
+    return sheet("04", "Recessed card well and inward-facing LEDs", views)
 
 
 def assembly_views(d, models):
     locations = placements(d)
     assembled = cq.Compound.makeCompound(
-        [models[part].translate(offset) for part, offset in locations.values()])
+        [models[part].moved(location) for part, location in locations.values()])
+    lift = (0, 0, 24, 65, 65, 93, 126)
+    rear_offset = 36
     exploded = cq.Compound.makeCompound([
-        models[part].translate((x, y, z + lift))
-        for (part, (x, y, z)), lift in zip(locations.values(), (0, 28, 28, 65), strict=True)
+        models[part].moved(location).translate((0, rear_offset if name == "usb-c-panel" else 0, z))
+        for (name, (part, location)), z in zip(locations.items(), lift, strict=True)
     ])
     views = label(38, 110, "ASSEMBLED / FROM FRONT RIGHT", "subhead")
-    views += label(564, 110, "EXPLODED / INSTALL FROM BASE UP", "subhead")
-    views += iso(assembled, 16, 131) + iso(exploded, 543, 131)
+    views += label(564, 110, "EXPLODED / FROM REAR RIGHT", "subhead")
+    views += iso(assembled, 16, 131) + iso(exploded, 543, 131, (1, 1, 0.9))
     a = assembled.BoundingBox()
     views += notes(38, 609, "CAPTURE POSITION",
-                   f"Base footprint {d.base_width:g} × {d.base_depth:g}; "
+                   f"Base footprint {d.base_width:g} × {d.base_depth:g}, "
                    f"printed assembly envelope {a.xlen:g} × {a.ylen:g} × {a.zlen:g}.",
-                   f"Lens axis through base centre, {d.lens_to_mat:g} above mat.",
-                   "Open ends admit diffuse lights and allow card access.")
+                   f"Lens axis through base centre, {d.lens_to_tray:g} above tray top.",
+                   "The battery bank plugs into the rear USB-C panel.")
     views += notes(564, 609, "INSTALLATION ORDER",
-                   "Bottom: base. Middle: two identical side baffles.",
-                   "Top: camera bridge with seat pads and two straps.",
-                   "Mat, fasteners, pins and removable guides omitted here.")
-    return sheet("03", "Camera enclosure assembly", views)
+                   "Fasten both supports to the tray before closing the shell.",
+                   "Mount the top arm, then the phone plate and straps.",
+                   "Bond LED strips to the four inner well walls.")
+    return sheet("05", "Camera enclosure assembly", views)
 
 
 def write_drawings(output, d, models):
     for name, draw in (
-        ("base-and-baffles", base_and_baffles),
-        ("bridge-and-guides", bridge_and_guides),
+        ("tray-and-supports", tray_and_supports),
+        ("shell-and-panel", shell_and_panel),
+        ("arm-and-plate", arm_and_plate),
+        ("capture-pockets", capture_pockets),
         ("assembly", assembly_views),
     ):
         (output / f"{REVISION}-{name}.svg").write_text(draw(d, models), encoding="utf-8", newline="\n")
