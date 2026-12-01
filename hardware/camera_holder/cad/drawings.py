@@ -43,9 +43,10 @@ def top(solid, x, y, scale):
 
 
 def iso(solid, x, y, direction=(1, -1, 0.9)):
-    # OCCT's default isometric axes put positive Z down on the SVG page.
-    upright = solid.rotate((0, 0, 0), direction, 180)
-    art = cad_lines(upright, direction, width=555, height=550, marginLeft=24, marginTop=30)
+    # Choose the image horizontal explicitly so world Z projects upward in both views.
+    camera = cq.Plane((0, 0, 0), xDir=(-direction[1], direction[0], 0), normal=direction)
+    art = cad_lines(camera.toLocalCoords(solid), (0, 0, 1), width=555, height=550,
+                    marginLeft=24, marginTop=30)
     return f'<g transform="translate({x},{y})">{art}</g>'
 
 
@@ -72,7 +73,7 @@ def sheet(number, title, views):
 {views}
 {line(36, 718, 1044, 718, "rule")}
 {label(36, 743, "Millimetres  /  Do not scale drawing  /  Physical fit and capture pending")}
-{label(1044, 743, f"{number} / 05", "kicker", "end")}
+{label(1044, 743, f"{number} / 06", "kicker", "end")}
 </svg>
 '''
 
@@ -81,14 +82,15 @@ def tray_and_supports(d, models):
     s, x, y = 1.6, 255, 366
     left, right = x - d.base_width * s / 2, x + d.base_width * s / 2
     rear, front = y - d.base_depth * s / 2, y + d.base_depth * s / 2
-    views = label(38, 103, "UPPER TRAY / TOP", "subhead") + top(models["upper-tray"], x, y, s)
+    underside = models["upper-tray"].rotate((0, 0, 0), (0, 1, 0), 180)
+    views = label(38, 103, "HOLLOW LID / UNDERSIDE", "subhead") + top(underside, x, y, s)
     views += hdim(left, right, rear, 143, f"{d.base_width:g}")
     views += vdim(rear, front, left, 38, f"{d.base_depth:g}")
     views += label(x, 631, "Front / card loading edge", "", "middle")
-    views += notes(38, 634, "UPPER TRAY", f"{d.base_height:g} thick. Four Ø{d.screw_clearance:g} through, "
-                   f"Ø{d.head_clearance:g} × {d.head_recess:g} deep recesses from underside.",
-                   "For the raw-card seat and adhesive LED walls, see sheet 04.",
-                   f"One Ø5 lighting-wire feed at X {d.wire_feed[0]:g}, Y {d.wire_feed[1]:g}.")
+    views += notes(38, 634, "LID AND LOAD POSTS",
+                   f"Height {d.tray_thickness:g}, skin {d.lid_skin:g}, ribs {d.rib_depth:g} deep from top.",
+                   f"Four Ø{d.screw_clearance:g} through, Ø{d.head_clearance:g} × {d.tray_head_recess:g} underside recess.",
+                   "Posts land on shell pads. The centre taper carries the cup.")
 
     side = cq.Plane((0, 0, 0), xDir=(0, 1, 0), normal=(1, 0, 0)).toLocalCoords(models["side-support"])
     x, y = 665, 563
@@ -192,31 +194,36 @@ def arm_and_plate(d, models):
 
 def capture_pockets(d, models):
     width, length = d.well_size
-    tray = models["upper-tray"]
-    views = label(38, 118, "TRAY / TOP", "subhead") + top(tray, 240, 348, 2.1)
+    # Use the bottom of the removable cup as the local section datum.
+    lid = models["upper-tray"].translate((0, 0, d.shell_height - d.cup_bottom_z))
+    ring = models["light-diffuser"].translate((0, 0, d.cup_floor + d.skirt_floor_gap))
+    lit_tray = cq.Compound.makeCompound([lid, models["card-cup"], ring])
+    views = label(38, 118, "TRAY WITH DIFFUSER / TOP", "subhead") + top(lit_tray, 240, 348, 2.1)
     views += notes(507, 135, "RAW-CARD SEAT",
-                   f"Card {d.raw_width:g} × {d.raw_length:g}. Clearance {d.raw_gap:g} per side.",
-                   f"Seat {d.raw_width+2*d.raw_gap:g} × {d.raw_length+2*d.raw_gap:g}.",
-                   f"Seat floor {d.well_height+d.raw_recess:g} below rim, liner {d.liner_height:g} thick.",
-                   "Register against left and rear edges. Lift using end scallops.")
-    views += notes(507, 295, "ADHESIVE LED MOUNT",
-                   f"Inside walls {width:g} × {length:g}, height {d.well_height:g}.",
-                   f"Two {d.strip_short:g} mm end strips and two {d.strip_long:g} mm side strips.",
-                   f"Place lower tape edge {d.strip_bottom:g} above well floor.",
-                   "LED faces point inward. Route the leads through the Ø5 hole.")
-    # Cross-section through the lens axis. The green blocks show installed strip envelopes.
-    section = tray.intersect(cq.Workplane("XY").box(width+15, 0.2, 60).val())
+                   f"Nominal card {d.raw_width:g} × {d.raw_length:g}. Allow {d.raw_gap:g} per side.",
+                   f"Pocket {d.raw_width+2*d.raw_gap:g} × {d.raw_length+2*d.raw_gap:g}.",
+                   f"Bare seat {d.well_height+d.raw_recess:g} below tray face.",
+                   f"Liner {d.liner_height:g} thick. Register card against left and rear edges.")
+    views += notes(507, 290, "WRAPAROUND LIGHT",
+                   f"Backing path {width:g} × {length:g} with R{d.bend_radius:g} corners.",
+                   f"Mount tape vertically, lower edge {d.strip_bottom:g} above the well floor.",
+                   "Leave a seam at rear centre. Pass leads through the Ø4 hole.",
+                   f"Separate translucent ring rests {d.diffuser_setback:g} below tray face.",
+                   f"Crown and inward-facing skirt are {d.diffuser_skin:g} thick.",
+                   f"Allow {d.diffuser_fit:g} per side at the crown.")
+    # Thin section through the card centre shows the wall, shelf and diffuser skirt.
+    section = lit_tray.intersect(cq.Workplane("XY").box(width+28, 0.2, 60).val())
     front = cq.Plane((0,0,0), xDir=(1,0,0), normal=(0,-1,0)).toLocalCoords(section)
     x, y, scale = 245, 673, 3.5
     views += label(38, 575, "SECTION THROUGH CARD CENTRE", "subhead") + top(front, x, y, scale)
     for side in (-1, 1):
         edge = side*(width-d.strip_thickness)/2 - d.strip_thickness/2
-        views += (f'<rect x="{x+edge*scale}" y="{y-(d.base_height+d.strip_bottom+d.strip_width)*scale}" '
+        views += (f'<rect x="{x+edge*scale}" y="{y-(d.cup_floor+d.strip_bottom+d.strip_width)*scale}" '
                   f'width="{d.strip_thickness*scale}" height="{d.strip_width*scale}" fill="#438383"/>')
     views += notes(507, 569, "SECTION",
-                   "Teal blocks show the LED tape on the vertical faces.",
-                   f"Tape envelope {d.strip_width:g} high × {d.strip_thickness:g} inward.",
-                   "The thin liner sits in the central registration pocket.")
+                   f"A {d.lid_skin:g} lid skin surrounds the cup on a 45° gravity seat.",
+                   f"Teal: {d.strip_width:g} × {d.strip_thickness:g} LED tape. Cup floor {d.cup_floor:g} before recess.",
+                   "The skirt between tape and card transmits light inward.")
     return sheet("04", "Recessed card well and inward-facing LEDs", views)
 
 
@@ -224,7 +231,7 @@ def assembly_views(d, models):
     locations = placements(d)
     assembled = cq.Compound.makeCompound(
         [models[part].moved(location) for part, location in locations.values()])
-    lift = (0, 0, 24, 65, 65, 93, 126)
+    lift = (0, 0, 20, 46, 70, 87, 87, 115, 148)
     rear_offset = 36
     exploded = cq.Compound.makeCompound([
         models[part].moved(location).translate((0, rear_offset if name == "usb-c-panel" else 0, z))
@@ -232,18 +239,43 @@ def assembly_views(d, models):
     ])
     views = label(38, 110, "ASSEMBLED / FROM FRONT RIGHT", "subhead")
     views += label(564, 110, "EXPLODED / FROM REAR RIGHT", "subhead")
-    views += iso(assembled, 16, 131) + iso(exploded, 543, 131, (1, 1, 0.9))
+    views += iso(assembled, 16, 131, (1.06, -1.21, 1.17))
+    views += iso(exploded, 543, 131, (1.06, 1.21, 1.17))
     a = assembled.BoundingBox()
     views += notes(38, 609, "CAPTURE POSITION",
                    f"Base footprint {d.base_width:g} × {d.base_depth:g}, "
                    f"printed assembly envelope {a.xlen:g} × {a.ylen:g} × {a.zlen:g}.",
-                   f"Lens axis through base centre, {d.lens_to_tray:g} above tray top.",
+                   f"Lens axis through base centre, {d.lens_to_tray:g} above well floor.",
                    "The battery bank plugs into the rear USB-C panel.")
     views += notes(564, 609, "INSTALLATION ORDER",
                    "Fasten both supports to the tray before closing the shell.",
                    "Mount the top arm, then the phone plate and straps.",
-                   "Bond LED strips to the four inner well walls.")
+                   "Seat the wired cup in the lid taper. Drop the diffuser into its ledge.")
     return sheet("05", "Camera enclosure assembly", views)
+
+
+def rocker_mount(d, models):
+    plane = cq.Plane((0, 0, 0), xDir=(1, 0, 0), normal=(0, -1, 0))
+    elevation = plane.toLocalCoords(models["electronics-base"])
+    scale, x, y = 4.3, 525, 355
+    cx, cy = x + d.rocker_x * scale, y - d.rocker_z * scale
+    w, h = d.rocker_width * scale / 2, d.rocker_height * scale / 2
+    views = label(38, 119, "LOWER SHELL / FROM CARD LOADING EDGE", "subhead")
+    views += top(elevation, x, y, scale)
+    views += line(x, y+10, x, y-140, "datum")
+    views += hdim(cx-w, cx+w, cy-h, 197, f"{d.rocker_width:g}")
+    views += vdim(cy-h, cy+h, cx+w, cx+w+32, f"{d.rocker_height:g}")
+    views += hdim(x, cx, cy, 415, f"{d.rocker_x:g} from centre")
+    views += vdim(cy, y, cx+w, cx+w+112, f"{d.rocker_z:g}")
+    views += notes(38, 500, "SNAP-IN CUTOUT",
+                   f"Opening {d.rocker_width:g} × {d.rocker_height:g} through the front wall.",
+                   f"Clip land {d.rocker_panel:g} thick. Insert the rocker from outside.",
+                   f"Reserve {d.rocker_depth:g} behind the outer face for terminals and wires.")
+    views += notes(550, 500, "MEASURE THE PURCHASED SWITCH",
+                   "Confirm cutout, corner radius, bezel and panel thickness range.",
+                   "Check clip travel, terminal depth and wire bend with the tray fitted.",
+                   "Update the rocker dimensions before printing the shell.")
+    return sheet("06", "Front rocker-switch mount", views)
 
 
 def write_drawings(output, d, models):
@@ -253,5 +285,6 @@ def write_drawings(output, d, models):
         ("arm-and-plate", arm_and_plate),
         ("capture-pockets", capture_pockets),
         ("assembly", assembly_views),
+        ("front-switch", rocker_mount),
     ):
         (output / f"{REVISION}-{name}.svg").write_text(draw(d, models), encoding="utf-8", newline="\n")

@@ -68,12 +68,12 @@ def main():
     for name, solid in models.items():
         stl = exports / f"{REVISION}-{name}.stl"
         print_shape = solid
-        if name == "top-arm":
-            print_shape = solid.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, d.arm_height))
+        if name in ("upper-tray", "top-arm", "light-diffuser"):
+            print_shape = solid.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, solid.BoundingBox().zmax))
         require(print_shape.exportStl(str(stl), tolerance=0.05, angularTolerance=0.12),
                 f"{stl.name}: meshing failed")
         check_stl(stl)
-    print(f"{REVISION}: {len(models)} part STEPs, 1 assembly STEP, {len(models)} watertight STLs and 5 SVG sheets")
+    print(f"{REVISION}: {len(models)} part STEPs, 1 assembly STEP, {len(models)} watertight STLs and 6 SVG sheets")
 
 
 if __name__ == "__main__":

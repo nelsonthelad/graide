@@ -6,7 +6,7 @@ from math import radians, tan
 
 import cadquery as cq
 
-REVISION = "v0.5"
+REVISION = "v0.7"
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,12 @@ class Dimensions:
     # Printed geometry and purchased hardware allowances.
     base_width: float = 164
     base_depth: float = 176
-    base_height: float = 6
+    tray_thickness: float = 14  # overall height of the hollow lid
+    lid_skin: float = 1.6
+    rib_depth: float = 5
+    cup_floor: float = 3
+    cup_wall: float = 1.6
+    seat_flare: float = 4  # 45-degree gravity seat
     corner_radius: float = 4
     shell_height: float = 23
     shell_wall: float = 3
@@ -64,7 +69,7 @@ class Dimensions:
     tray_insert_depth: float = 7
     tray_insert_length: float = 5.7
     tray_insert_od: float = 4.6
-    tray_screw_length: float = 10
+    tray_screw_length: float = 18
     panel_width: float = 44
     panel_height: float = 18
     panel_thickness: float = 3
@@ -84,15 +89,25 @@ class Dimensions:
     s2_nut_depth: float = 2.6
     s2_screw_length: float = 8
     well_margin: float = 14
-    well_wall: float = 3
+    bend_radius: float = 12  # tape backing radius at the four corners
+    skirt_floor_gap: float = 0.4
+    diffuser_skin: float = 1.2
+    diffuser_setback: float = 1
+    diffuser_lip: float = 2
+    diffuser_fit: float = 0.25
+    skirt_offset: float = 4.8
+    rocker_width: float = 19.2
+    rocker_height: float = 13
+    rocker_x: float = 24
+    rocker_z: float = 12.5
+    rocker_panel: float = 2
+    rocker_depth: float = 26  # body, terminals and wire bend
     well_height: float = 14
     raw_recess: float = 1
-    liner_height: float = 0.5
+    liner_height: float = 0.8
     strip_width: float = 10  # mounted vertically
-    strip_short: float = 80
-    strip_long: float = 100
     strip_thickness: float = 3  # includes adhesive and emitter
-    strip_bottom: float = 2
+    strip_bottom: float = 1
     upright_x: float = 68
     rail_y: tuple[float, float] = (-68, 4)
     post_size: float = 16
@@ -123,12 +138,22 @@ class Dimensions:
     head_recess: float = 3.2
     insert_pilot: float = 5.2
     insert_depth: float = 8
-    base_screw_length: float = 10
+    base_screw_length: float = 16
+    tray_head_recess: float = 3.2
     arm_screw_length: float = 14
     raw_gap: float = 0.35
+
     @property
-    def tray_top(self):
-        return self.shell_height + self.base_height
+    def well_floor_z(self):
+        return self.face_z - self.well_height
+
+    @property
+    def face_z(self):
+        return self.shell_height + self.tray_thickness
+
+    @property
+    def cup_bottom_z(self):
+        return self.well_floor_z - self.cup_floor
 
     @property
     def well_size(self):
@@ -136,7 +161,7 @@ class Dimensions:
 
     @property
     def lens_z(self):
-        return self.tray_top + self.lens_to_tray
+        return self.well_floor_z + self.lens_to_tray
 
     @property
     def plate_z(self):
@@ -148,7 +173,7 @@ class Dimensions:
 
     @property
     def upright_height(self):
-        return self.arm_z - self.tray_top
+        return self.arm_z - self.face_z
 
     @property
     def rail_mid(self):
@@ -186,8 +211,8 @@ class Dimensions:
 
     @property
     def wire_feed(self):
-        width, length = self.well_size
-        return -width / 2 + 5, length / 2 - 5
+        _, length = self.well_size
+        return 0, length / 2 - 2.6
 
     @property
     def strap_y(self):
@@ -207,26 +232,68 @@ def rounded_box(width, depth, height, radius):
     return cq.Workplane("XY").newObject([box(width, depth, height)]).edges("|Z").fillet(radius).val()
 
 
-def upper_tray(d):
-    result = rounded_box(d.base_width, d.base_depth, d.base_height, d.corner_radius)
-    for x in (-d.upright_x, d.upright_x):
-        for y in d.rail_y:
-            result = result.cut(cylinder(d.screw_clearance, d.base_height, x, y, 0),
-                                cylinder(d.head_clearance, d.head_recess, x, y, 0))
+def well_profile(d, inset, height):
     width, length = d.well_size
-    outer = rounded_box(width + 2*d.well_wall, length + 2*d.well_wall,
-                        d.well_height, 2 + d.well_wall)
-    wall = outer.cut(rounded_box(width, length, d.well_height, 2))
-    result = result.fuse(wall.translate((0, 0, d.base_height)))
+    return rounded_box(width-2*inset, length-2*inset, height, d.bend_radius-inset)
+
+
+def light_diffuser(d):
+    # Local origin is the lower edge of the translucent skirt.
+    height = d.well_height - d.diffuser_setback - d.skirt_floor_gap
+    inside = d.skirt_offset + d.diffuser_skin
+    skirt = well_profile(d, d.skirt_offset, height).cut(well_profile(d, inside, height))
+    crown = well_profile(d, -d.diffuser_lip+d.diffuser_fit, d.diffuser_skin).cut(
+        well_profile(d, inside, d.diffuser_skin))
+    return skirt.fuse(crown.translate((0, 0, height-d.diffuser_skin))).clean()
+
+
+def cup_seat(d):
+    """Outside of the flared rim, with its broad end at local Z = seat_flare."""
+    def profile(offset):
+        return cq.Workplane(obj=well_profile(d, -offset, 1)).faces("<Z").wires().val()
+
+    lower = profile(d.cup_wall)
+    upper = profile(d.cup_wall + d.seat_flare).translate((0, 0, d.seat_flare))
+    return cq.Solid.makeLoft([lower, upper], ruled=True)
+
+
+def upper_tray(d):
+    # Invert for printing: the face lies flat and each skirt, post and rib grows from it.
+    h, skin = d.tray_thickness, d.lid_skin
+    result = rounded_box(d.base_width, d.base_depth, h, d.corner_radius)
+    void = rounded_box(d.base_width - 2*skin, d.base_depth - 2*skin, h-skin, d.corner_radius-skin)
+    result = result.cut(void)
+    # Matching taper stiffens the opening and lets the cup lift out for LED service.
+    collar = well_profile(d, -(d.cup_wall+d.seat_flare+skin), d.seat_flare)
+    result = result.fuse(collar.translate((0, 0, h-d.seat_flare)))
+    bottom_opening = well_profile(d, -d.cup_wall, h-d.seat_flare)
+    result = result.cut(bottom_opening, cup_seat(d).translate((0, 0, h-d.seat_flare)))
+    for x in (-d.upright_x, d.upright_x):
+        result = result.fuse(box(skin, d.base_depth, d.rib_depth, x=x, z=h-d.rib_depth))
+        for y in d.rail_y:
+            # Short compression columns land directly on the existing shell pads.
+            result = result.fuse(cylinder(14, h, x, y, 0))
+            result = result.cut(cylinder(d.screw_clearance, h, x, y, 0),
+                                cylinder(d.head_clearance, d.tray_head_recess, x, y, 0))
+    for x, y in d.tray_mounts:
+        result = result.fuse(cylinder(10, h, x, y, 0))
+        result = result.cut(cylinder(d.tray_screw_clearance, h, x, y, 0))
+    return result.clean()
+
+
+def card_cup(d):
+    height = d.cup_floor + d.well_height
+    flare_z = height - d.seat_flare
+    result = well_profile(d, -d.cup_wall, flare_z).fuse(cup_seat(d).translate((0, 0, flare_z)))
+    result = result.cut(well_profile(d, 0, d.well_height).translate((0, 0, d.cup_floor)))
+    shoulder = d.diffuser_setback + d.diffuser_skin
+    result = result.cut(well_profile(d, -d.diffuser_lip, shoulder).translate((0, 0, height-shoulder)))
     pocket = rounded_box(d.raw_width + 2*d.raw_gap, d.raw_length + 2*d.raw_gap, d.raw_recess, 1)
-    result = result.cut(pocket.translate((0, 0, d.base_height - d.raw_recess)))
+    result = result.cut(pocket.translate((0, 0, d.cup_floor - d.raw_recess)))
     for side in (-1, 1):
         depth = d.raw_recess + 1.2
-        result = result.cut(cylinder(16, depth, 0, side*(d.raw_length/2 + d.raw_gap), d.base_height-depth))
-    for x, y in d.tray_mounts:
-        result = result.cut(cylinder(d.tray_screw_clearance, d.base_height, x, y, 0))
-    result = result.cut(cylinder(5, d.base_height, *d.wire_feed, 0))
-    return result.clean()
+        result = result.cut(cylinder(16, depth, 0, side*(d.raw_length/2 + d.raw_gap), d.cup_floor-depth))
+    return result.cut(cylinder(4, d.cup_floor, *d.wire_feed, 0)).clean()
 
 
 def rear_shape(shape, d, length):
@@ -256,6 +323,15 @@ def electronics_base(d):
     result = result.cut(rear_shape(box(d.panel_cut_width, d.panel_height, wall + 1), d, 0))
     for x in (-d.panel_pitch / 2, d.panel_pitch / 2):
         result = result.cut(rear_shape(cylinder(d.tray_screw_clearance, wall, x, 0, 0), d, 0))
+
+    # Snap-in rocker at the front. Relieve the rear of the wall for its spring clips.
+    front = -d.base_depth / 2
+    result = result.cut(box(d.rocker_width, wall+2, d.rocker_height, d.rocker_x,
+                            front+wall/2, d.rocker_z-d.rocker_height/2))
+    relief = wall - d.rocker_panel
+    if relief > 0:
+        result = result.cut(box(d.rocker_width+5, relief, d.rocker_height+4, d.rocker_x,
+                                front+wall-relief/2, d.rocker_z-d.rocker_height/2-2))
 
     sx, sy = d.s2_xy
     for x, y in d.pcb_mounts:
@@ -289,7 +365,7 @@ def side_support(d):
     for y in d.rail_y:
         result = result.fuse(box(d.post_size, d.post_size, d.upright_height, y=y))
     # The pointed roofs print with angled overhangs when the support stands upright.
-    half = (rear - front) / 2 - 12
+    half = min((rear - front) / 2 - 12, d.upright_height / 2 - 24)
     for low, high in ((14, d.upright_height / 2 - 6),
                       (d.upright_height / 2 + 6, d.upright_height - 14)):
         edge = [(middle - half, low), (middle + half, low),
@@ -358,6 +434,8 @@ def parts(d):
     return {
         "electronics-base": electronics_base(d),
         "upper-tray": upper_tray(d),
+        "card-cup": card_cup(d),
+        "light-diffuser": light_diffuser(d),
         "usb-c-panel": usb_panel(d),
         "side-support": side_support(d),
         "top-arm": top_arm(d),
@@ -374,8 +452,10 @@ def placements(d):
         "usb-c-panel": ("usb-c-panel", cq.Location(cq.Vector(0, d.base_depth / 2 + d.panel_thickness, d.panel_z),
                                                    cq.Vector(1, 0, 0), 90)),
         "upper-tray": ("upper-tray", at(z=d.shell_height)),
-        "left-support": ("side-support", at(x=-d.upright_x, z=d.tray_top)),
-        "right-support": ("side-support", at(x=d.upright_x, z=d.tray_top)),
+        "card-cup": ("card-cup", at(z=d.cup_bottom_z)),
+        "light-diffuser": ("light-diffuser", at(z=d.well_floor_z + d.skirt_floor_gap)),
+        "left-support": ("side-support", at(x=-d.upright_x, z=d.face_z)),
+        "right-support": ("side-support", at(x=d.upright_x, z=d.face_z)),
         "top-arm": ("top-arm", at(z=d.arm_z)),
         "camera-plate": ("camera-plate", at(z=d.plate_z)),
     }
@@ -386,7 +466,8 @@ def assembly(d, models=None):
         models = parts(d)
     result = cq.Assembly(name=f"graide-camera-holder-{REVISION}")
     for name, (part, location) in placements(d).items():
-        result.add(models[part], name=name, loc=location)
+        color = cq.Color(0.90, 0.93, 0.93, 0.65) if part == "light-diffuser" else None
+        result.add(models[part], name=name, loc=location, color=color)
     return result
 
 
@@ -420,32 +501,38 @@ def check(d, models):
     check_electronics(d, installed)
     check_mount(d, installed)
 
-    tray = installed["upper-tray"]
+    lid = installed["upper-tray"]
+    cup = installed["card-cup"]
+    tray = cq.Compound.makeCompound([lid, cup])
+    require_disjoint(cup.translate((0, 0, 0.3)), lid, "cup lifts off the tapered seat")
+    require(cup.translate((0, 0, -0.3)).intersect(lid).Volume() > 1,
+            "Cup needs a positive stop in the lid")
     width, length = d.well_size
-    require(d.strip_bottom + d.strip_width <= d.well_height, "LED strip must fit wall height")
-    require(d.strip_short <= width-4 and d.strip_long <= length-4, "Strip crosses rounded wall corner")
+    require(d.strip_bottom+d.strip_width <= d.well_height-d.diffuser_setback-d.diffuser_skin,
+            "LED tape needs clearance below the diffuser crown")
     require(d.raw_recess > d.liner_height, "Card locating lip must clear liner")
-    seat = d.tray_top - d.raw_recess + d.liner_height
+    seat = d.well_floor_z - d.raw_recess + d.liner_height
     sample = box(d.raw_width, d.raw_length, d.raw_thickness, z=seat)
     require_disjoint(sample, tray, "raw pocket clearance")
     target_z = seat + d.raw_thickness
-    strips = []
-    for sign in (-1, 1):
-        end_y = sign*(length - d.strip_thickness)/2
-        side_x = sign*(width - d.strip_thickness)/2
-        strip_z = d.tray_top + d.strip_bottom
-        strips.extend([box(d.strip_short, d.strip_thickness, d.strip_width, y=end_y, z=strip_z),
-                       box(d.strip_thickness, d.strip_long, d.strip_width, x=side_x, z=strip_z)])
-    for strip in strips:
-        require_disjoint(strip, tray, "wall-mounted LED clearance")
+    tape = well_profile(d, 0, d.strip_width).cut(well_profile(d, d.strip_thickness, d.strip_width))
+    seam = box(8, 12, d.strip_width, y=length/2)
+    tape = tape.cut(seam).translate((0, 0, d.well_floor_z+d.strip_bottom))
+    diffuser = installed["light-diffuser"]
+    require_disjoint(tape, diffuser, "wraparound tape and diffuser")
+    require_disjoint(tape, tray, "wraparound tape and tray")
+    lead = cylinder(3, d.cup_floor+d.strip_bottom+2, *d.wire_feed, d.cup_bottom_z)
+    for member in (tape, diffuser, tray):
+        require_disjoint(lead, member, "lead passage at tape seam")
     for shift in (-d.slide_travel, 0, d.slide_travel):
         target = (cq.Workplane("XY").workplane(offset=target_z).rect(d.raw_width, d.raw_length)
                   .workplane(offset=d.lens_z-target_z-0.1).center(0, shift).rect(0.05, 0.05).loft().val())
-        for solid in [tray, *strips]:
+        for solid in (tray, tape, diffuser):
             require_disjoint(target, solid, "whole card visible past well and LEDs")
     # Test direct illumination from each wall midpoint to the centre and four card corners.
-    for strip in strips:
-        origin = strip.Center()
+    for ox, oy in ((width/2-d.strip_thickness, 0), (-width/2+d.strip_thickness, 0),
+                   (0, -length/2+d.strip_thickness), (8, length/2-d.strip_thickness)):
+        origin = cq.Vector(ox, oy, d.well_floor_z+d.strip_bottom+d.strip_width/2)
         for x, y in [(0, 0), *((x, y) for x in (-d.raw_width/2, d.raw_width/2)
                                for y in (-d.raw_length/2, d.raw_length/2))]:
             ray = cq.Edge.makeLine(origin, cq.Vector(x, y, target_z))
@@ -454,7 +541,7 @@ def check(d, models):
     require(min((fx-d.raw_width)/2, (fy-d.raw_length)/2-d.slide_travel) >= d.framing_margin,
             "Raw card framing margin too small")
     print(f"Raw card: {d.lens_z-target_z:.1f} mm working distance, {fx:.1f} x {fy:.1f} mm field.")
-    rim_z = d.tray_top + d.well_height
+    rim_z = d.well_floor_z + d.well_height
     frame_x, frame_y = frame_at(d, rim_z)
     require(frame_x <= d.base_width and frame_y + 2 * d.slide_travel <= d.base_depth,
             "Frame extends beyond the tray footprint at full travel")
@@ -516,14 +603,14 @@ def check_mount(d, installed):
                 require_disjoint(strap.translate((0, shift, 0)), arm, "arm and strap threading path")
         for ry in d.rail_y:
             sx = side * d.upright_x
-            lower = cylinder(d.screw_diameter, d.base_screw_length, sx, ry, d.shell_height + d.head_recess)
+            lower = cylinder(d.screw_diameter, d.base_screw_length, sx, ry, d.shell_height + d.tray_head_recess)
             upper = cylinder(d.screw_diameter, d.arm_screw_length, sx, ry, d.plate_z - d.head_recess - d.arm_screw_length)
             require_disjoint(lower, installed["upper-tray"], "lower screw and tray")
             require_disjoint(upper, arm, "upper screw and top arm")
             for fastener in (lower, upper):
                 require_disjoint(fastener, installed["left-support"], "screw and left pilot")
                 require_disjoint(fastener, installed["right-support"], "screw and right pilot")
-    for extension in (d.base_screw_length - (d.base_height - d.head_recess),
+    for extension in (d.base_screw_length - (d.tray_thickness - d.tray_head_recess),
                       d.arm_screw_length - d.arm_height + d.head_recess,
                       d.plate_screw_length - d.deck_height - d.plate_washer_height):
         require(d.screw_diameter <= extension <= d.insert_depth, "Check screw length and insert depth")
@@ -532,13 +619,23 @@ def check_mount(d, installed):
 
 def check_electronics(d, installed):
     shell = installed["electronics-base"]
-    tray = installed["upper-tray"]
+    tray = cq.Compound.makeCompound([installed["upper-tray"], installed["card-cup"]])
     panel = installed["usb-c-panel"]
+    require(0 < d.rocker_panel <= d.shell_wall, "Check switch clip panel thickness")
+    front = -d.base_depth/2
+    rocker = box(d.rocker_width-0.4, d.rocker_depth, d.rocker_height-0.4, d.rocker_x,
+                 front+d.rocker_depth/2, d.rocker_z-(d.rocker_height-0.4)/2)
+    clips = box(d.rocker_width+3, 4, d.rocker_height+2, d.rocker_x,
+                front+d.rocker_panel+2, d.rocker_z-d.rocker_height/2-1)
+    for envelope in (rocker, clips):
+        for member in (shell, tray):
+            require_disjoint(envelope, member, "rocker body or retaining clips")
     web = (d.breakout_hole_pitch - d.breakout_window_width - d.breakout_screw_clearance) / 2
     require(web >= 0.75, "USB-C panel needs at least 0.75 mm between the window and breakout holes")
     sx, sy = d.s2_xy
     board_z = d.shell_floor + d.s2_seat
     board = box(d.s2_width, d.s2_length, d.s2_height, sx, sy, board_z)
+    require_disjoint(board, rocker, "rocker terminals and PCB")
     board_lift = box(d.s2_width, d.s2_length, d.shell_height, sx, sy, board_z)
     require_disjoint(board_lift, shell, "S2 Mini lift path with tray off")
     require_disjoint(board, tray, "S2 Mini and tray")
@@ -563,7 +660,7 @@ def check_electronics(d, installed):
     face = rear_shape(box(d.breakout_face_width, d.breakout_face_height,
                           d.breakout_face_thickness, z=-d.breakout_face_thickness),
                       d, d.panel_thickness)
-    for member in ("electronics-base", "upper-tray", "usb-c-panel"):
+    for member in ("electronics-base", "upper-tray", "card-cup", "usb-c-panel"):
         for envelope in (body, plug, face):
             require_disjoint(envelope, installed[member], f"USB-C access and {member}")
     require_disjoint(board, body, "S2 Mini and breakout")
@@ -581,12 +678,13 @@ def check_electronics(d, installed):
         require_disjoint(screw, panel, "panel mounting screw")
         require_disjoint(screw, shell, "panel mounting screw and shell")
     for x, y in d.tray_mounts:
-        screw = cylinder(3, d.tray_screw_length, x, y, d.tray_top - d.tray_screw_length)
+        screw = cylinder(3, d.tray_screw_length, x, y, d.face_z - d.tray_screw_length)
         require_disjoint(screw, shell, "tray screw and shell")
         require_disjoint(screw, tray, "tray screw and tray")
     require(d.tray_insert_depth >= d.tray_insert_length + 1, "Allow melt space below tray inserts")
-    require(3 <= d.tray_screw_length - d.base_height <= d.tray_insert_length,
+    require(3 <= d.tray_screw_length - d.tray_thickness <= d.tray_insert_length,
             "Check M3 tray screw engagement")
-    wire = cylinder(4, d.tray_top + 5 - d.shell_floor, *d.wire_feed, d.shell_floor)
+    wire = cylinder(4, d.well_floor_z + 5 - d.shell_floor, *d.wire_feed, d.shell_floor)
     require_disjoint(wire, tray, "lighting wire feed and tray")
     require_disjoint(wire, shell, "lighting wire feed and shell")
+    require_disjoint(wire, board, "lighting wire feed and board")

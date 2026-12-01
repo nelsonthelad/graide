@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 1080 764">
-<title>GrAIde camera holder v0.5 | Top arm and adjustable phone plate</title>
+<title>GrAIde camera holder v0.7 | Top arm and adjustable phone plate</title>
 <style>
   text { font: 14px Arial, sans-serif; fill: #243642; }
   .kicker, .subhead { font-size: 13px; font-weight: 700; letter-spacing: 1px; fill: #225c61; }
@@ -15,7 +15,7 @@
 <rect width="1080" height="764" fill="white"/>
 <text x="36" y="31" class="kicker" text-anchor="start">GRAIDE / HARDWARE</text>
 <text x="36" y="64" class="title" text-anchor="start">Top arm and adjustable phone plate</text>
-<text x="1044" y="60" class="kicker" text-anchor="end">v0.5  /  PROVISIONAL</text>
+<text x="1044" y="60" class="kicker" text-anchor="end">v0.7  /  PROVISIONAL</text>
 <line x1="36" y1="78" x2="1044" y2="78" class="rule"/>
 <text x="38" y="103" class="subhead" text-anchor="start">ADJUSTABLE PHONE PLATE / TOP</text><g transform="translate(234,207) scale(1.6,-1.6)" stroke-width="0.5"  fill="none">
        <!-- hidden lines -->
@@ -134,5 +134,5 @@
 <line x1="620.75" y1="224.75" x2="620.75" y2="178" class="extension"/><line x1="920.0" y1="224.75" x2="920.0" y2="178" class="extension"/><line x1="620.75" y1="178" x2="920.0" y2="178" class="dimension"/><text x="770.375" y="172" class="value" text-anchor="middle">171</text><line x1="920.0" y1="224.75" x2="1010" y2="224.75" class="extension"/><line x1="920.0" y1="403.25" x2="1010" y2="403.25" class="extension"/><line x1="1010" y1="224.75" x2="1010" y2="403.25" class="dimension"/><text x="1017" y="318.0" class="value" text-anchor="start">102</text><text x="553" y="511" class="subhead" text-anchor="start">TOP ARM</text><text x="553" y="538" class="" text-anchor="start">10 thick, mount the low-profile screw heads flush.</text><text x="553" y="559" class="" text-anchor="start">Four through holes Ø4.5 with Ø8.5 × 3.2 head recesses on top.</text><text x="553" y="580" class="" text-anchor="start">Four insert pilots Ø5.2 × 8 deep, drill side from top.</text><text x="553" y="601" class="" text-anchor="start">Pilot centres X -33, 87 and Y -68, 4.</text><text x="553" y="622" class="" text-anchor="start">Phone plate adjusts ±6 in Y before locking screws.</text>
 <line x1="36" y1="718" x2="1044" y2="718" class="rule"/>
 <text x="36" y="743" class="" text-anchor="start">Millimetres  /  Do not scale drawing  /  Physical fit and capture pending</text>
-<text x="1044" y="743" class="kicker" text-anchor="end">03 / 05</text>
+<text x="1044" y="743" class="kicker" text-anchor="end">03 / 06</text>
 </svg>
