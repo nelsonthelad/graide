@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Card grading demo{% endblock %}
+{% block content %}
+<section class="intro panel">
+  <h1>Grade a Pokémon card</h1>
+  <p>Send front and back photos from a phone on the same Wi-Fi, or choose photos on this device.</p>
+  <form action="{{ url_for('new_scan') }}" method="post">
+    <button type="submit">Start a scan</button>
+  </form>
+</section>
+{% endblock %}

@@ -17,9 +17,10 @@ The project is based on the
 ## Current status
 
 GrAIde is installable as a Python package. The smoke tests exercise the package
-and its dependencies with synthetic inputs. Data collection, model training, and
-the demo are planned. Empty folders contain `.gitkeep` files to preserve the
-structure in Git.
+and its dependencies with synthetic inputs. The demo can pair a phone with a
+laptop and accept front and back photos. Grading requires the shared
+preprocessing and paired model. Empty folders contain `.gitkeep` files to
+preserve the structure in Git.
 
 ## Setup and contributor commands
 
@@ -64,6 +65,21 @@ version with `%pip install uv==0.10.12` and set the environment directory with
 `%env UV_PROJECT_ENVIRONMENT=venv`. Prefix the shell commands above with `!`.
 Run project commands through `!uv run --no-sync` to use the locked Python 3.12
 environment from notebook cells.
+
+## Run the demo
+
+On the laptop, from the repository root, use the Python 3.12 setup above:
+
+```sh
+export UV_PROJECT_ENVIRONMENT=venv
+uv sync --locked --extra cpu
+uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000
+```
+
+Open `http://<laptop-LAN-IP>:8000` on the laptop and select **Start a scan**.
+Scan the QR code with the phone camera and submit the **Front** and **Back**
+photos. The laptop updates automatically. See the [demo runbook](docs/design/demo.md)
+for the checkpoint argument, connectivity checks, and rehearsal steps.
 
 ## Planned scope
 

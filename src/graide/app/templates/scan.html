@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Capture photos' if is_phone else 'Card scan' }}{% endblock %}
+{% block content %}
+<div id="scan"
+     data-status="{{ url_for('scan_status', scan_id=scan_id) }}"
+     data-upload="{{ url_for('upload_pair', scan_id=scan_id) }}"
+     data-max-bytes="{{ max_image_bytes }}">
+  <div class="scan-heading">
+    <h1>{{ 'Capture card photos' if is_phone else 'Card scan' }}</h1>
+    {% if not is_phone %}
+    <form action="{{ url_for('new_scan') }}" method="post">
+      <button class="secondary" type="submit">Start a new scan</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <section class="panel scan-status" aria-label="Scan status">
+    <p id="status" role="status">Connecting to the laptop…</p>
+    <p id="capture-id" class="secondary-text" hidden></p>
+    <ul id="scan-errors" class="error" hidden></ul>
+  </section>
+
+  {% if not is_phone %}
+  <section id="pairing" class="panel pairing">
+    <img src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
+    <div>
+      <h2>Connect your phone</h2>
+      <p>Scan the QR code with your camera, or open this link on your phone. Both devices need to be on the same Wi-Fi.</p>
+      <label for="phone-url">Phone upload link</label>
+      <input id="phone-url" type="url" value="{{ phone_url }}" readonly>
+    </div>
+  </section>
+  <details id="local-upload" class="panel" hidden>
+    <summary>Upload from this device</summary>
+  {% endif %}
+    <form id="photos" class="{{ 'panel' if is_phone else '' }}" hidden>
+      <p class="capture-help">Keep all four corners visible. Use a plain dark background and even light, and tilt the light if you see glare.</p>
+      <p class="secondary-text">JPEG or PNG. Up to 12 MiB and 25 megapixels per side.</p>
+      <div class="photo-grid">
+      {% for side in sides %}
+        <fieldset data-side="{{ side }}">
+          <legend>{{ side | capitalize }}</legend>
+          <div class="preview">
+            <span class="placeholder">No photo selected</span>
+            <img alt="{{ side | capitalize }} photo preview" hidden>
+          </div>
+          <div class="photo-actions">
+            {% if is_phone %}
+            <label class="file-control">
+              Take photo
+              <input type="file" accept="image/*" capture="environment" aria-label="Take {{ side }} photo">
+            </label>
+            {% endif %}
+            <label class="file-control">
+              Choose file
+              <input type="file" accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose {{ side }} photo">
+            </label>
+          </div>
+          <p class="selection secondary-text" hidden></p>
+          <p class="side-error error" role="alert" hidden></p>
+        </fieldset>
+      {% endfor %}
+      </div>
+      <p id="upload-message" role="status" hidden></p>
+      <button id="submit-photos" type="submit">Upload both photos</button>
+    </form>
+  {% if not is_phone %}
+  </details>
+  {% endif %}
+
+  <section id="results" class="panel" aria-labelledby="result-heading" hidden>
+    <h2 id="result-heading">Predicted PSA grade</h2>
+    <p id="grade"></p>
+    <h3>Grade probabilities</h3>
+    <ul id="probabilities"></ul>
+    <div id="evidence" hidden>
+      <h3>Grading evidence</h3>
+      <ul id="criteria"></ul>
+      <div id="annotations" class="photo-grid"></div>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to upload photos and follow scan progress.</noscript>
+</div>
+<script src="{{ url_for('static', filename='demo.js') }}" defer></script>
+{% endblock %}

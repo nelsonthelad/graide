@@ -1,0 +1,245 @@
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Lock
+from uuid import uuid4
+
+import cv2
+from flask import (
+    Flask,
+    Response,
+    abort,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from .capture import MAX_IMAGE_BYTES, MAX_REQUEST_BYTES, SIDES, read_photo, save_capture
+from .grading import GradingError, grade_capture
+
+STAGE_MESSAGES = {
+    "waiting": "Waiting for front and back photos.",
+    "saving": "Saving the original photos.",
+    "queued": "Photos saved. Waiting to preprocess.",
+    "preprocessing": "Isolating the card on both sides.",
+    "grading": "Predicting the grade.",
+    "complete": "Grading complete.",
+    "failed": "This scan needs attention.",
+}
+ANNOTATION_MIME_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+
+
+@dataclass
+class Scan:
+    stage: str = "waiting"
+    attempt: int = 0
+    capture_id: str | None = None
+    message: str | None = None
+    side_errors: dict[str, str] = field(default_factory=dict)
+    result: dict | None = None
+
+    def accepts(self, attempt: int | None) -> bool:
+        return self.attempt == attempt and (
+            self.stage == "waiting"
+            or (self.stage == "failed" and bool(self.side_errors))
+        )
+
+
+def create_app(
+    *,
+    capture_root: Path = Path("data/raw/phone_photos"),
+    output_root: Path = Path("data/interim") / "demo",
+    checkpoint: Path | None = None,
+    lan_url: str | None = None,
+    grader: Callable = grade_capture,
+) -> Flask:
+    app = Flask(__name__)
+    app.config.update(MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES, MAX_FORM_PARTS=8)
+    capture_root = capture_root.resolve()
+    output_root = output_root.resolve()
+    checkpoint = checkpoint.resolve() if checkpoint else None
+    scans: dict[str, Scan] = {}
+    lock = Lock()
+    executor = ThreadPoolExecutor(max_workers=1)
+    app.extensions["grading_executor"] = executor
+
+    def get_scan(scan_id):
+        scan = scans.get(scan_id)
+        if scan is None:
+            abort(404)
+        return scan
+
+    def phone_url(scan_id):
+        base = (lan_url or request.url_root).rstrip("/")
+        return base + url_for("capture_page", scan_id=scan_id)
+
+    @app.after_request
+    def prevent_caching(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def request_too_large(_error):
+        return {"message": "Upload one image per side, up to 12 MiB each."}, 413
+
+    @app.get("/")
+    def home():
+        return render_template("home.html")
+
+    @app.post("/scans")
+    def new_scan():
+        scan_id = uuid4().hex
+        with lock:
+            scans[scan_id] = Scan()
+        return redirect(url_for("scan_page", scan_id=scan_id), code=303)
+
+    @app.get("/scans/<scan_id>")
+    def scan_page(scan_id):
+        get_scan(scan_id)
+        return render_template(
+            "scan.html",
+            scan_id=scan_id,
+            phone_url=phone_url(scan_id),
+            is_phone=False,
+            sides=SIDES,
+            max_image_bytes=MAX_IMAGE_BYTES,
+        )
+
+    @app.get("/capture/<scan_id>")
+    def capture_page(scan_id):
+        get_scan(scan_id)
+        return render_template(
+            "scan.html",
+            scan_id=scan_id,
+            is_phone=True,
+            sides=SIDES,
+            max_image_bytes=MAX_IMAGE_BYTES,
+        )
+
+    @app.get("/scans/<scan_id>/qr.png")
+    def scan_qr(scan_id):
+        get_scan(scan_id)
+        modules = cv2.QRCodeEncoder_create().encode(phone_url(scan_id))
+        padded = cv2.copyMakeBorder(modules, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+        image = cv2.resize(padded, None, fx=6, fy=6, interpolation=cv2.INTER_NEAREST)
+        _, png = cv2.imencode(".png", image)
+        return Response(png.tobytes(), mimetype="image/png")
+
+    @app.get("/scans/<scan_id>/status")
+    def scan_status(scan_id):
+        with lock:
+            scan = get_scan(scan_id)
+            result = None
+            if scan.result is not None:
+                result = {
+                    **scan.result,
+                    "annotations": [
+                        {
+                            "caption": image["caption"],
+                            "url": url_for("annotation", scan_id=scan_id, index=index),
+                        }
+                        for index, image in enumerate(scan.result["annotations"])
+                    ],
+                }
+            return {
+                "stage": scan.stage,
+                "message": (scan.message if scan.stage == "failed" else None)
+                or STAGE_MESSAGES[scan.stage],
+                "attempt": scan.attempt,
+                "capture_id": scan.capture_id,
+                "side_errors": scan.side_errors,
+                "result": result,
+            }
+
+    @app.get("/scans/<scan_id>/annotations/<int:index>")
+    def annotation(scan_id, index):
+        with lock:
+            scan = get_scan(scan_id)
+            if scan.result is None or index >= len(scan.result["annotations"]):
+                abort(404)
+            path = scan.result["annotations"][index]["path"]
+        if path.suffix.lower() not in ANNOTATION_MIME_TYPES or not path.is_file():
+            abort(404)
+        return send_file(path, mimetype=ANNOTATION_MIME_TYPES[path.suffix.lower()])
+
+    def run_grading(scan, capture):
+        def set_stage(stage):
+            with lock:
+                scan.stage = stage
+
+        try:
+            set_stage("preprocessing")
+            result = grader(capture, checkpoint, output_root, set_stage)
+        except GradingError as error:
+            with lock:
+                scan.stage = "failed"
+                scan.message = str(error)
+                scan.side_errors = error.side_errors
+                scan.attempt += 1
+        except Exception:
+            app.logger.exception("Grading failed for capture %s", capture.id)
+            with lock:
+                scan.stage = "failed"
+                scan.message = (
+                    "Grading stopped. Check the laptop log before starting a new scan."
+                )
+        else:
+            with lock:
+                scan.result = result
+                scan.stage = "complete"
+
+    @app.post("/scans/<scan_id>/photos")
+    def upload_pair(scan_id):
+        scan = get_scan(scan_id)
+        attempt = request.form.get("attempt", type=int)
+        with lock:
+            if not scan.accepts(attempt):
+                return {
+                    "message": "This scan has changed. Check its current status."
+                }, 409
+
+        photos, errors = {}, {}
+        for side in SIDES:
+            try:
+                photos[side] = read_photo(request.files.get(side))
+            except ValueError as error:
+                errors[side] = str(error)
+        if errors:
+            return {"side_errors": errors}, 422
+
+        with lock:
+            if not scan.accepts(attempt):
+                return {
+                    "message": "This scan has changed. Check its current status."
+                }, 409
+            previous_stage = scan.stage
+            scan.stage = "saving"
+
+        try:
+            capture = save_capture(capture_root, photos)
+        except OSError:
+            app.logger.exception("Could not save capture for scan %s", scan_id)
+            with lock:
+                scan.stage = previous_stage
+            return {
+                "message": "The laptop could not save the photos. Check disk space and retry."
+            }, 500
+
+        with lock:
+            scan.capture_id = capture.id
+            scan.message = None
+            scan.side_errors = {}
+            scan.stage = "queued"
+        executor.submit(run_grading, scan, capture)
+        return {"capture_id": capture.id}, 202
+
+    return app
