@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Card grading demo{% endblock %}
+{% block main_class %}home-layout{% endblock %}
+{% block content %}
+<section class="intro panel">
+  <h1>Grade a Pokémon card</h1>
+  <p>Send front and back photos from your phone, or upload them from this device.</p>
+  <form action="{{ url_for('new_scan') }}" method="post">
+    <button type="submit">Start a scan</button>
+  </form>
+</section>
+<ol class="scan-steps" aria-label="How it works">
+  <li><span aria-hidden="true">1</span>Connect your phone</li>
+  <li><span aria-hidden="true">2</span>Photograph front and back</li>
+  <li><span aria-hidden="true">3</span>Get your grade</li>
+</ol>
+{% endblock %}

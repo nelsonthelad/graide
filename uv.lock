@@ -15,6 +15,24 @@ conflicts = [[
 ]]
 
 [[package]]
+name = "blinker"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/28/9b3f50ce0e048515135495f198351908d99540d69bfdc8c1d15b73dc55ce/blinker-1.9.0.tar.gz", hash = "sha256:b4ce2265a7abece45e7cc896e98dbebe6cead56bcf805a3d23136d145f5445bf", size = 22460, upload-time = "2024-11-08T17:25:47.436Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl", hash = "sha256:ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc", size = 8458, upload-time = "2024-11-08T17:25:46.184Z" },
+]
+
+[[package]]
+name = "click"
+version = "8.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz", hash = "sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4", size = 399151, upload-time = "2026-11-06T17:37:01.021Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37", size = 126163, upload-time = "2026-11-06T17:36:59.287Z" },
+]
+
+[[package]]
 name = "cloudpickle"
 version = "3.1.3"
 source = { registry = "https://pypi.org/simple" }
@@ -95,6 +113,23 @@ wheels = [
 ]
 
 [[package]]
+name = "flask"
+version = "3.1.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "blinker", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "click", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "itsdangerous", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "jinja2", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "markupsafe", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "werkzeug", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/00/35d85dcce6c57fdc871f3867d465d780f302a175ea360f62533f12b27e2b/flask-3.1.3.tar.gz", hash = "sha256:0ef0e52b8a9cd932855379197dd8f94047b359ca0a78695144304cb45f87c9eb", size = 759004, upload-time = "2026-02-19T05:00:57.678Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl", hash = "sha256:f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c", size = 103424, upload-time = "2026-02-19T05:00:56.027Z" },
+]
+
+[[package]]
 name = "fsspec"
 version = "2026.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -108,8 +143,10 @@ name = "graide"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "flask", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
     { name = "numpy", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
     { name = "opencv-python-headless", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "pillow", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
     { name = "scikit-learn", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
 ]
 
@@ -133,8 +170,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "flask", specifier = ">=3.1,<4" },
     { name = "numpy", specifier = ">=2.1,<3" },
     { name = "opencv-python-headless", specifier = ">=4.13,<5" },
+    { name = "pillow", specifier = ">=12.1,<14" },
     { name = "scikit-learn", specifier = ">=1.8,<2" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'cpu'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "graide", extra = "cpu" } },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'cuda'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cu128", conflict = { package = "graide", extra = "cuda" } },
@@ -161,11 +200,20 @@ wheels = [
 ]
 
 [[package]]
+name = "itsdangerous"
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/cb/8ac0172223afbccb63986cc25049b154ecfb5e85932587206f42317be31d/itsdangerous-2.2.0.tar.gz", hash = "sha256:e0050c0b7da1eea53ffaf149c0cfbb5c6e2e2b69c4bef22c81fa6eb73e5f6173", size = 54410, upload-time = "2024-04-16T21:28:15.614Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl", hash = "sha256:c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef", size = 16234, upload-time = "2024-04-16T21:28:14.499Z" },
+]
+
+[[package]]
 name = "jinja2"
 version = "3.1.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "markupsafe", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'extra-6-graide-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-6-graide-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'extra-6-graide-cuda') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+    { name = "markupsafe", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz", hash = "sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d", size = 245115, upload-time = "2025-03-05T20:05:02.478Z" }
 wheels = [
@@ -642,4 +690,16 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz", hash = "sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5", size = 113555, upload-time = "2026-07-02T08:40:05.92Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8", size = 45571, upload-time = "2026-07-02T08:40:04.659Z" },
+]
+
+[[package]]
+name = "werkzeug"
+version = "3.1.9"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "markupsafe", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'darwin' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda') or (sys_platform == 'linux' and extra == 'extra-6-graide-cpu' and extra == 'extra-6-graide-cuda')" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a4/34/4dd12fc8bb7d61c91467ec3efe415ffa7d5456f799954b40c5bbaeae470e/werkzeug-3.1.9.tar.gz", hash = "sha256:55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060", size = 940188, upload-time = "2026-09-27T18:33:41.637Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl", hash = "sha256:6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab", size = 228700, upload-time = "2026-09-27T18:33:39.685Z" },
 ]

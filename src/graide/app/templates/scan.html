@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}{{ 'Capture photos' if is_phone else 'Card scan' }}{% endblock %}
+{% block content %}
+<div id="scan" class="{{ 'phone-scan' if is_phone else 'desktop-scan' }}"
+     data-status="{{ url_for('scan_status', scan_id=scan_id) }}"
+     data-upload="{{ url_for('upload_pair', scan_id=scan_id) }}"
+     data-grade="{{ url_for('request_grade', scan_id=scan_id) }}"
+     data-max-bytes="{{ max_image_bytes }}"
+     data-phone="{{ 'true' if is_phone else 'false' }}">
+  <div class="scan-heading">
+    <h1>{{ 'Capture card photos' if is_phone else 'Card scan' }}</h1>
+    {% if not is_phone %}
+    <form action="{{ url_for('new_scan') }}" method="post">
+      <button class="secondary" type="submit">Start a new scan</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <section id="scan-status" class="scan-status" aria-label="Scan status" data-tone="waiting">
+    <div class="status-line">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="status-check">{{ icon('check') }}</span>
+      <div role="status">
+        <strong id="status-title" hidden></strong>
+        <p id="status">Connecting to the laptop…</p>
+      </div>
+    </div>
+    <ul id="scan-errors" class="error" hidden></ul>
+  </section>
+
+  {% if not is_phone %}
+  <div id="waiting-tools" class="scan-columns">
+    <section id="pairing" class="panel waiting-card">
+      <div>
+        <h2>Use your phone</h2>
+        <p>Scan the code with your camera. Both devices must be on the same Wi-Fi.</p>
+      </div>
+      <img class="qr" src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
+      <div class="phone-link">
+        <input id="phone-url" type="url" aria-label="Phone upload link" value="{{ phone_url }}" readonly>
+        <button id="copy-phone-url" class="secondary" type="button">Copy</button>
+      </div>
+    </section>
+    <section id="local-upload" class="panel waiting-card">
+      <div>
+        <h2>Upload from this device</h2>
+        <p>No phone handy? Add front and back photos directly.</p>
+      </div>
+      <div id="drop-photos" class="file-drop">Drop front and back photos here<br>or choose files</div>
+      <label id="choose-photos" class="file-control">
+        Choose photos
+        <input id="choose-pair" type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose photos">
+      </label>
+      <p id="choose-error" class="error" role="alert" hidden></p>
+  {% endif %}
+      <form id="photos" class="{{ 'capture-form panel' if is_phone else '' }}" hidden>
+        <div class="capture-instructions">
+          <p>Keep all four corners visible. Use a plain dark background and even light.</p>
+          <p class="secondary-text">JPEG or PNG up to 12 MiB and 25 megapixels per side.</p>
+        </div>
+        <div class="photo-grid">
+        {% for side in sides %}
+          <fieldset data-side="{{ side }}"{% if is_phone %} data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}"{% endif %}>
+            <legend>{{ side | capitalize }}</legend>
+            <div class="preview">
+              <span class="placeholder">No photo selected</span>
+              <img alt="{{ side | capitalize }} photo preview" hidden>
+            </div>
+            <div class="photo-actions">
+              {% if is_phone %}
+              <label class="file-control">
+                Take photo
+                <input type="file" accept="image/*" capture="environment" aria-label="Take {{ side }} photo">
+              </label>
+              {% endif %}
+              <label class="file-control">
+                Choose file
+                <input type="file" accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose {{ side }} photo">
+              </label>
+            </div>
+            <p class="selection secondary-text" hidden></p>
+            <p class="side-error error" role="alert" hidden></p>
+          </fieldset>
+        {% endfor %}
+        </div>
+        <p id="upload-message" role="status" hidden></p>
+        <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }}</button>
+      </form>
+  {% if not is_phone %}
+    </section>
+  </div>
+  <section id="scan-photos" class="scan-columns" aria-label="Card photos" hidden>
+    {% for side in sides %}
+    <figure class="live-photo" data-photo-side="{{ side }}">
+      <div class="live-placeholder">
+        {{ icon('camera', 36) }}
+        <strong>{{ side | capitalize }}</strong>
+        <span>Waiting for photo</span>
+      </div>
+      <img alt="{{ side | capitalize }} card photo" hidden>
+      <figcaption hidden>{{ side | capitalize }}</figcaption>
+    </figure>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <div id="scan-footer" class="scan-footer" hidden>
+    <p id="capture-id" class="secondary-text" hidden></p>
+    {% if not is_phone %}
+    <button id="desktop-grade" type="button" hidden disabled>Grade card</button>
+    <p id="grade-message" role="status" hidden></p>
+    {% endif %}
+  </div>
+
+  <section id="results" class="panel" aria-labelledby="result-heading" hidden>
+    <h2 id="result-heading">Predicted PSA grade</h2>
+    <p id="grade"></p>
+    <h3>Grade probabilities</h3>
+    <ul id="probabilities"></ul>
+    <div id="evidence" hidden>
+      <h3>Grading evidence</h3>
+      <ul id="criteria"></ul>
+      <div id="annotations" class="photo-grid"></div>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to upload photos and follow scan progress.</noscript>
+</div>
+<script src="{{ url_for('static', filename='demo.js') }}" defer></script>
+{% endblock %}

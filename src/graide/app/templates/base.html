@@ -1,0 +1,24 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · GrAIde</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="topbar">
+      <a href="{{ url_for('home') }}">Gr<span>AI</span>de</a>
+      {% if not is_phone %}
+      <div id="connection" class="connection" role="status">
+        {{ icon('phone', 16) }}
+        <span id="connection-label">No phone connected</span>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="{% block main_class %}{% endblock %}">{% block content %}{% endblock %}</main>
+</body>
+</html>
