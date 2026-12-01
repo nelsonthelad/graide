@@ -50,7 +50,10 @@ class Scan:
     attempt: int = 0
     capture: Capture | None = None
     previews: dict[str, tuple[str, bytes]] = field(default_factory=dict)
+    phone_connected: bool = False
+    grade_request: str | None = None
     message: str | None = None
+    error_title: str | None = None
     side_errors: dict[str, str] = field(default_factory=dict)
     result: dict | None = None
 
@@ -58,6 +61,17 @@ class Scan:
         return self.attempt == attempt and (
             self.stage == "waiting"
             or (self.stage == "failed" and bool(self.side_errors))
+        )
+
+    def can_request_phone_grade(self) -> bool:
+        return (
+            self.phone_connected
+            and self.accepts(self.attempt)
+            and all(
+                side in self.previews
+                or (self.capture is not None and side not in self.side_errors)
+                for side in SIDES
+            )
         )
 
 
@@ -124,7 +138,8 @@ def create_app(
 
     @app.get("/capture/<scan_id>")
     def capture_page(scan_id):
-        get_scan(scan_id)
+        with lock:
+            get_scan(scan_id).phone_connected = True
         return render_template(
             "scan.html",
             scan_id=scan_id,
@@ -179,6 +194,10 @@ def create_app(
                 or STAGE_MESSAGES[scan.stage],
                 "attempt": scan.attempt,
                 "capture_id": scan.capture.id if scan.capture else None,
+                "phone_connected": scan.phone_connected,
+                "grade_request": scan.grade_request,
+                "phone_grade_ready": scan.can_request_phone_grade(),
+                "error_title": scan.error_title,
                 "photos": photo_urls,
                 "side_errors": scan.side_errors,
                 "result": result,
@@ -243,6 +262,7 @@ def create_app(
             with lock:
                 scan.stage = "failed"
                 scan.message = str(error)
+                scan.error_title = error.title
                 scan.side_errors = error.side_errors
                 scan.attempt += 1
         except Exception:
@@ -256,6 +276,21 @@ def create_app(
             with lock:
                 scan.result = result
                 scan.stage = "complete"
+
+    @app.post("/scans/<scan_id>/grade")
+    def request_grade(scan_id):
+        with lock:
+            scan = get_scan(scan_id)
+            if scan.stage == "failed" and scan.capture and not scan.side_errors:
+                scan.stage = "queued"
+                scan.message = None
+                scan.error_title = None
+                executor.submit(run_grading, scan, scan.capture)
+            elif scan.can_request_phone_grade():
+                scan.grade_request = uuid4().hex
+            else:
+                return {"message": "Wait until both sides are ready to grade."}, 409
+        return "", 202
 
     @app.post("/scans/<scan_id>/photos")
     def upload_pair(scan_id):
@@ -298,6 +333,8 @@ def create_app(
             scan.capture = capture
             scan.previews.clear()
             scan.message = None
+            scan.error_title = None
+            scan.grade_request = None
             scan.side_errors = {}
             scan.stage = "queued"
         executor.submit(run_grading, scan, capture)

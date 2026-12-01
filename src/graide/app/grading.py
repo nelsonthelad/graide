@@ -10,9 +10,16 @@ GRADE_LABELS = ("6 or below", "7", "8", "9", "10")
 
 
 class GradingError(Exception):
-    def __init__(self, message: str, side_errors: dict[str, str] | None = None):
+    def __init__(
+        self,
+        message: str,
+        side_errors: dict[str, str] | None = None,
+        *,
+        title: str | None = None,
+    ):
         super().__init__(message)
         self.side_errors = side_errors or {}
+        self.title = title
 
 
 def _shared_function(module_name: str, name: str, message: str):
@@ -48,8 +55,8 @@ def grade_capture(
 ) -> dict:
     if checkpoint is None or not checkpoint.is_file():
         raise GradingError(
-            "Model weights are unavailable. Start GrAIde with --checkpoint and the path "
-            "to a saved paired model."
+            "Start GrAIde with --checkpoint and the path to a saved paired model.",
+            title="Grading unavailable: model weights not found",
         )
 
     preprocess = _shared_function(

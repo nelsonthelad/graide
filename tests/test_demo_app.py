@@ -107,6 +107,10 @@ def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
     laptop, phone = app.test_client(), app.test_client()
     scan = start_scan(laptop)
     assert b"Front card photo" in laptop.get(scan).data
+    assert not laptop.get(scan + "/status").json["phone_connected"]
+    assert phone.get("/capture/" + scan.rsplit("/", 1)[-1]).status_code == 200
+    assert laptop.get(scan + "/status").json["phone_connected"]
+    assert laptop.post(scan + "/grade").status_code == 409
 
     def preview(side, content):
         return phone.post(
@@ -124,14 +128,22 @@ def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
     assert laptop.get(state["photos"]["front"]).data == front
     assert preview("back", front).status_code == 204
     assert set(laptop.get(scan + "/status").json["photos"]) == {"front", "back"}
+    assert laptop.post(scan + "/grade").status_code == 202
+    assert phone.get(scan + "/status").json["grade_request"]
     assert not originals.exists()
 
     assert upload(phone, scan, front, back).status_code == 202
     state = finished(laptop, scan)
     assert state["stage"] == "failed"  # No checkpoint is configured.
+    assert "model weights not found" in state["error_title"]
+    assert state["grade_request"] is None
     assert laptop.get(state["photos"]["front"]).data == front
     assert laptop.get(state["photos"]["back"]).data == back
     assert preview("back", front).status_code == 409
+    assert laptop.post(scan + "/grade").status_code == 202
+    retried = finished(laptop, scan)
+    assert retried["capture_id"] == state["capture_id"]
+    assert len(list(originals.iterdir())) == 1
 
 
 @pytest.mark.parametrize(

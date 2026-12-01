@@ -39,8 +39,10 @@ address.
 3. Select only the front and check that it appears on the laptop. Try to
    submit and confirm the back is flagged while the front preview remains.
    Select or retake the back and confirm both photos appear on the laptop.
-   Submit and confirm the laptop keeps the pair visible and shows the saved
-   capture ID. Check the capture folder for both originals and `capture.json`.
+   Click **Grade card** on the laptop while the phone page is open, or choose
+   **Upload both photos** on the phone. Confirm the laptop keeps the pair
+   visible and shows the saved capture ID. Check the capture folder for both
+   originals and `capture.json`.
 4. With the paired checkpoint and preprocessing installed, complete a scan
    and confirm that both devices show the same predicted grade, all five
    probabilities, and any available explanations and overlays. If either side

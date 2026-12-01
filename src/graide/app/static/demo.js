@@ -1,10 +1,21 @@
 const scanPage = document.querySelector("#scan");
+const isPhone = scanPage.dataset.phone === "true";
+const banner = document.querySelector("#scan-status");
+const statusTitle = document.querySelector("#status-title");
 const statusLine = document.querySelector("#status");
 const captureId = document.querySelector("#capture-id");
 const scanErrors = document.querySelector("#scan-errors");
-const pairing = document.querySelector("#pairing");
+const connection = document.querySelector("#connection");
+const connectionLabel = document.querySelector("#connection-label");
+const waitingTools = document.querySelector("#waiting-tools");
 const phoneUrl = document.querySelector("#phone-url");
-const localUpload = document.querySelector("#local-upload");
+const copyPhoneUrl = document.querySelector("#copy-phone-url");
+const choosePair = document.querySelector("#choose-pair");
+const chooseError = document.querySelector("#choose-error");
+const dropPhotos = document.querySelector("#drop-photos");
+const footer = document.querySelector("#scan-footer");
+const desktopGrade = document.querySelector("#desktop-grade");
+const gradeMessage = document.querySelector("#grade-message");
 const form = document.querySelector("#photos");
 const submit = document.querySelector("#submit-photos");
 const uploadMessage = document.querySelector("#upload-message");
@@ -31,9 +42,12 @@ const sideControls = new Map(
 
 let currentScan;
 let uploading = false;
+let choosingOnDesktop = false;
+let requestedGrade;
+let sendingGrade = false;
 
 function showText(element, message) {
-  element.textContent = message;
+  if (element.textContent !== message) element.textContent = message;
   element.hidden = !message;
 }
 
@@ -109,6 +123,67 @@ for (const control of sideControls.values()) {
 
 phoneUrl?.addEventListener("focus", () => phoneUrl.select());
 
+copyPhoneUrl?.addEventListener("click", async () => {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(phoneUrl.value);
+      copyPhoneUrl.textContent = "Copied";
+      return;
+    } catch {
+      // Fall back to selecting the link on LAN browsers.
+    }
+  }
+  phoneUrl.select();
+  copyPhoneUrl.textContent = document.execCommand("copy") ? "Copied" : "Copy";
+});
+
+function chooseDesktopPhotos(files) {
+  if (!files.length || uploading) return;
+  if (files.length > sideControls.size) {
+    showText(chooseError, "Choose up to two photos.");
+    return;
+  }
+  showText(chooseError, "");
+  const controls = [...sideControls.values()];
+  const first = files.length === 1 && controls[0].file && !controls[1].file ? 1 : 0;
+  [...files].forEach((file, index) => updateSelection(controls[first + index], file));
+  choosingOnDesktop = true;
+  if (currentScan) renderScan(currentScan);
+}
+
+choosePair?.addEventListener("change", () => {
+  chooseDesktopPhotos(choosePair.files);
+  choosePair.value = "";
+});
+dropPhotos?.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  dropPhotos.classList.add("dragging");
+});
+dropPhotos?.addEventListener("dragleave", () => dropPhotos.classList.remove("dragging"));
+dropPhotos?.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropPhotos.classList.remove("dragging");
+  chooseDesktopPhotos(event.dataTransfer.files);
+});
+
+desktopGrade?.addEventListener("click", async () => {
+  sendingGrade = true;
+  desktopGrade.disabled = true;
+  showText(gradeMessage, "");
+  try {
+    const response = await fetch(scanPage.dataset.grade, { method: "POST" });
+    if (!response.ok) {
+      showText(gradeMessage, "Check that both photos are ready and try again.");
+    } else if (currentScan.stage === "waiting" || Object.keys(currentScan.side_errors).length) {
+      showText(gradeMessage, "Requested both original photos from the phone.");
+    }
+  } catch {
+    showText(gradeMessage, "Could not reach the laptop. Try again.");
+  } finally {
+    sendingGrade = false;
+  }
+});
+
 function textElement(tag, text) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -153,25 +228,46 @@ function renderResult(result) {
 function renderScan(scan) {
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
-  showText(statusLine, scan.message);
-  showText(captureId, scan.capture_id ? "Saved capture " + scan.capture_id : "");
-  form.hidden = !acceptingPhotos;
-  if (pairing) pairing.hidden = !acceptingPhotos;
-  if (localUpload) localUpload.hidden = !acceptingPhotos;
+  const waitingForPhone = !isPhone && scan.stage === "waiting" && !choosingOnDesktop;
+  const phonePaired = scan.phone_connected;
+  const saved = scan.capture_id;
+  const showRetry = scan.stage === "failed" && saved && !retake;
+  const showPhoneGrade = phonePaired && acceptingPhotos && !choosingOnDesktop;
+  banner.dataset.tone = scan.stage === "failed" ? "warning"
+    : scan.stage === "complete" || (scan.stage === "waiting" && phonePaired) ? "connected"
+    : scan.stage === "waiting" ? "waiting" : "working";
+  showText(statusTitle, scan.error_title || (showRetry ? "Grading unavailable" : ""));
+  showText(statusLine, waitingForPhone
+    ? phonePaired ? "Phone connected. Take the front and back photos." : "Waiting for your phone to connect"
+    : scan.message);
+  showText(captureId, saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
+  captureId.title = saved || "";
+  footer.hidden = !(saved || showPhoneGrade);
+  footer.classList.toggle("centered", !saved);
+  form.hidden = !acceptingPhotos || (!isPhone && !choosingOnDesktop);
+  if (connection) {
+    connection.classList.toggle("connected", phonePaired);
+    showText(connectionLabel, phonePaired ? "Phone connected" : "No phone connected");
+    waitingTools.hidden = !acceptingPhotos || (phonePaired && !choosingOnDesktop);
+    desktopGrade.hidden = !(showRetry || showPhoneGrade);
+    desktopGrade.disabled = sendingGrade || (!showRetry && !scan.phone_grade_ready);
+    desktopGrade.textContent = showRetry ? "Retry grading" : "Grade card";
+    if (!acceptingPhotos) showText(gradeMessage, "");
+  }
   if (scanPhotos) {
-    scanPhotos.hidden = !Object.keys(scan.photos).length;
+    scanPhotos.hidden = !(phonePaired || saved || Object.keys(scan.photos).length);
     for (const figure of scanPhotos.querySelectorAll("[data-photo-side]")) {
       const url = scan.photos[figure.dataset.photoSide];
       const image = figure.querySelector("img");
       if (url && image.getAttribute("src") !== url) image.src = url;
       image.hidden = !url;
-      figure.querySelector(".placeholder").hidden = Boolean(url);
+      figure.querySelector(".live-placeholder").hidden = Boolean(url);
+      figure.querySelector("figcaption").hidden = !url;
+      figure.classList.toggle("has-photo", Boolean(url));
     }
   }
 
   if (retake && scan.attempt !== currentScan?.attempt) {
-    const hasLocalPhotos = [...sideControls.values()].some((control) => control.file);
-    if (localUpload && hasLocalPhotos) localUpload.open = true;
     showText(uploadMessage, "");
     for (const side of Object.keys(scan.side_errors)) {
       const control = sideControls.get(side);
@@ -185,7 +281,15 @@ function renderScan(scan) {
   );
   scanErrors.hidden = !scanErrors.children.length;
   if (scan.result && results.hidden) renderResult(scan.result);
+  if (!isPhone && !acceptingPhotos && scan.stage !== currentScan?.stage
+      && (scan.stage === "complete" || scan.stage === "failed")) {
+    window.scrollTo(0, 0);
+  }
   currentScan = scan;
+  if (isPhone && acceptingPhotos && scan.grade_request && scan.grade_request !== requestedGrade) {
+    requestedGrade = scan.grade_request;
+    form.requestSubmit();
+  }
 }
 
 async function poll() {
@@ -193,8 +297,11 @@ async function poll() {
     const response = await fetch(scanPage.dataset.status);
     if (response.status === 404) {
       form.hidden = true;
-      if (localUpload) localUpload.hidden = true;
-      if (pairing) pairing.hidden = true;
+      if (waitingTools) waitingTools.hidden = true;
+      if (scanPhotos) scanPhotos.hidden = true;
+      footer.hidden = true;
+      showText(statusTitle, "");
+      banner.dataset.tone = "warning";
       showText(statusLine, "This scan has expired. Start a new scan on the laptop.");
       return;
     }
