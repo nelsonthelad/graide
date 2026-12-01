@@ -102,6 +102,38 @@ def test_phone_link_and_missing_model(demo):
     assert "--checkpoint" in state["message"]
 
 
+def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
+    app, originals, _, _ = demo
+    laptop, phone = app.test_client(), app.test_client()
+    scan = start_scan(laptop)
+    assert b"Front card photo" in laptop.get(scan).data
+
+    def preview(side, content):
+        return phone.post(
+            scan + f"/preview/{side}",
+            data={"attempt": "0", "preview": (BytesIO(content), "preview.jpg")},
+        )
+
+    front = image_bytes()
+    back = image_bytes("PNG")
+    assert preview("front", b"invalid").status_code == 422
+    assert preview("front", front).status_code == 204
+    state = laptop.get(scan + "/status").json
+    assert state["stage"] == "waiting"
+    assert set(state["photos"]) == {"front"}
+    assert laptop.get(state["photos"]["front"]).data == front
+    assert preview("back", front).status_code == 204
+    assert set(laptop.get(scan + "/status").json["photos"]) == {"front", "back"}
+    assert not originals.exists()
+
+    assert upload(phone, scan, front, back).status_code == 202
+    state = finished(laptop, scan)
+    assert state["stage"] == "failed"  # No checkpoint is configured.
+    assert laptop.get(state["photos"]["front"]).data == front
+    assert laptop.get(state["photos"]["back"]).data == back
+    assert preview("back", front).status_code == 409
+
+
 @pytest.mark.parametrize(
     ("invalid", "message"),
     [

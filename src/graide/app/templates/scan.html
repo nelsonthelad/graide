@@ -21,6 +21,20 @@
   </section>
 
   {% if not is_phone %}
+  <section id="scan-photos" class="panel" aria-labelledby="scan-photos-heading" hidden>
+    <h2 id="scan-photos-heading">Card photos</h2>
+    <div class="photo-grid">
+    {% for side in sides %}
+      <figure data-photo-side="{{ side }}">
+        <div class="preview">
+          <span class="placeholder">Waiting for {{ side }} photo</span>
+          <img alt="{{ side | capitalize }} card photo" hidden>
+        </div>
+        <figcaption>{{ side | capitalize }}</figcaption>
+      </figure>
+    {% endfor %}
+    </div>
+  </section>
   <section id="pairing" class="panel pairing">
     <img src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
     <div>
@@ -38,7 +52,7 @@
       <p class="secondary-text">JPEG or PNG. Up to 12 MiB and 25 megapixels per side.</p>
       <div class="photo-grid">
       {% for side in sides %}
-        <fieldset data-side="{{ side }}">
+        <fieldset data-side="{{ side }}"{% if is_phone %} data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}"{% endif %}>
           <legend>{{ side | capitalize }}</legend>
           <div class="preview">
             <span class="placeholder">No photo selected</span>
@@ -61,6 +75,9 @@
         </fieldset>
       {% endfor %}
       </div>
+      {% if is_phone %}
+      <p class="secondary-text">Previews appear on the laptop as you take or select photos. Upload both photos to start grading.</p>
+      {% endif %}
       <p id="upload-message" role="status" hidden></p>
       <button id="submit-photos" type="submit">Upload both photos</button>
     </form>

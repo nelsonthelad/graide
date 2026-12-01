@@ -36,10 +36,11 @@ address.
    even light, with all corners visible. Keep the camera perpendicular with the
    holder if available. Use JPEG or PNG, up to 12 MiB and 25 megapixels per
    side. For HEIC captures, export JPEG or switch the camera to a JPEG setting.
-3. Select only the front and try to submit. Confirm the back is flagged and the
-   front preview remains. Select or retake the back and submit. Confirm the
-   laptop shows the saved capture ID and that the capture folder has both
-   originals and `capture.json`.
+3. Select only the front and check that it appears on the laptop. Try to
+   submit and confirm the back is flagged while the front preview remains.
+   Select or retake the back and confirm both photos appear on the laptop.
+   Submit and confirm the laptop keeps the pair visible and shows the saved
+   capture ID. Check the capture folder for both originals and `capture.json`.
 4. With the paired checkpoint and preprocessing installed, complete a scan
    and confirm that both devices show the same predicted grade, all five
    probabilities, and any available explanations and overlays. If either side

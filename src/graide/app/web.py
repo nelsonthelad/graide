@@ -18,7 +18,14 @@ from flask import (
 )
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from .capture import MAX_IMAGE_BYTES, MAX_REQUEST_BYTES, SIDES, read_photo, save_capture
+from .capture import (
+    MAX_IMAGE_BYTES,
+    MAX_REQUEST_BYTES,
+    SIDES,
+    Capture,
+    read_photo,
+    save_capture,
+)
 from .grading import GradingError, grade_capture
 
 STAGE_MESSAGES = {
@@ -41,7 +48,8 @@ ANNOTATION_MIME_TYPES = {
 class Scan:
     stage: str = "waiting"
     attempt: int = 0
-    capture_id: str | None = None
+    capture: Capture | None = None
+    previews: dict[str, tuple[str, bytes]] = field(default_factory=dict)
     message: str | None = None
     side_errors: dict[str, str] = field(default_factory=dict)
     result: dict | None = None
@@ -150,15 +158,67 @@ def create_app(
                         for index, image in enumerate(scan.result["annotations"])
                     ],
                 }
+            photo_urls = {
+                side: url_for("scan_photo", scan_id=scan_id, side=side, version=version)
+                for side, (version, _) in scan.previews.items()
+            }
+            if scan.capture:
+                for side in SIDES:
+                    photo_urls.setdefault(
+                        side,
+                        url_for(
+                            "scan_photo",
+                            scan_id=scan_id,
+                            side=side,
+                            version=scan.capture.id,
+                        ),
+                    )
             return {
                 "stage": scan.stage,
                 "message": (scan.message if scan.stage == "failed" else None)
                 or STAGE_MESSAGES[scan.stage],
                 "attempt": scan.attempt,
-                "capture_id": scan.capture_id,
+                "capture_id": scan.capture.id if scan.capture else None,
+                "photos": photo_urls,
                 "side_errors": scan.side_errors,
                 "result": result,
             }
+
+    @app.post("/scans/<scan_id>/preview/<side>")
+    def share_preview(scan_id, side):
+        if side not in SIDES:
+            abort(404)
+        scan = get_scan(scan_id)
+        request.max_content_length = 1024**2
+        attempt = request.form.get("attempt", type=int)
+        try:
+            photo = read_photo(request.files.get("preview"), max_pixels=1024**2)
+        except ValueError:
+            return {"message": "Could not display this preview on the laptop."}, 422
+        if photo.extension != ".jpg":
+            return {"message": "The preview must be JPEG."}, 422
+        with lock:
+            if not scan.accepts(attempt):
+                return {"message": "This scan has changed."}, 409
+            scan.previews[side] = (uuid4().hex, photo.content)
+        return "", 204
+
+    @app.get("/scans/<scan_id>/photo/<side>/<version>")
+    def scan_photo(scan_id, side, version):
+        if side not in SIDES:
+            abort(404)
+        with lock:
+            scan = get_scan(scan_id)
+            preview = scan.previews.get(side)
+            if preview and preview[0] == version:
+                return Response(preview[1], mimetype="image/jpeg")
+            capture = scan.capture
+            if capture is None or capture.id != version:
+                abort(404)
+            path = capture.images[side]
+        if not path.is_file():
+            abort(404)
+        return send_file(path, mimetype=ANNOTATION_MIME_TYPES[path.suffix])
 
     @app.get("/scans/<scan_id>/annotations/<int:index>")
     def annotation(scan_id, index):
@@ -235,7 +295,8 @@ def create_app(
             }, 500
 
         with lock:
-            scan.capture_id = capture.id
+            scan.capture = capture
+            scan.previews.clear()
             scan.message = None
             scan.side_errors = {}
             scan.stage = "queued"

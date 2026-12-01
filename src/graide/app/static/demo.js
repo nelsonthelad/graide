@@ -9,6 +9,7 @@ const form = document.querySelector("#photos");
 const submit = document.querySelector("#submit-photos");
 const uploadMessage = document.querySelector("#upload-message");
 const results = document.querySelector("#results");
+const scanPhotos = document.querySelector("#scan-photos");
 const maxBytes = Number(scanPage.dataset.maxBytes);
 
 const sideControls = new Map(
@@ -22,6 +23,8 @@ const sideControls = new Map(
       label: field.querySelector(".selection"),
       error: field.querySelector(".side-error"),
       inputs: field.querySelectorAll("input"),
+      shareUrl: field.dataset.sharePreview,
+      sharing: Promise.resolve(),
     },
   ]),
 );
@@ -50,10 +53,51 @@ function updateSelection(control, file) {
   showText(control.error, "");
 }
 
+async function sharePreview(control, selection, attempt) {
+  if (control.url !== selection) return;
+  try {
+    await control.image.decode();
+  } catch {
+    return;
+  }
+  if (control.url !== selection) return;
+
+  const scale = Math.min(1, 1024 / Math.max(control.image.naturalWidth, control.image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(control.image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(control.image.naturalHeight * scale));
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) return;
+  context.fillStyle = "white";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(control.image, 0, 0, canvas.width, canvas.height);
+  const preview = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+  if (!preview || control.url !== selection) return;
+
+  const body = new FormData();
+  body.set("attempt", attempt);
+  body.set("preview", preview, "preview.jpg");
+  const response = await fetch(control.shareUrl, { method: "POST", body });
+  if (!response.ok && response.status !== 409) throw new Error("Preview unavailable");
+}
+
 for (const control of sideControls.values()) {
   for (const input of control.inputs) {
     input.addEventListener("change", () => {
-      if (input.files.length) updateSelection(control, input.files[0]);
+      if (input.files.length) {
+        updateSelection(control, input.files[0]);
+        if (control.shareUrl && currentScan && control.file.size <= maxBytes) {
+          const selection = control.url;
+          const attempt = currentScan.attempt;
+          control.sharing = control.sharing
+            .then(() => sharePreview(control, selection, attempt))
+            .catch(() => {
+              if (control.url === selection && !uploading) {
+                showText(control.error, "The laptop will show this photo after you upload both sides.");
+              }
+            });
+        }
+      }
       input.value = "";
     });
   }
@@ -114,6 +158,16 @@ function renderScan(scan) {
   form.hidden = !acceptingPhotos;
   if (pairing) pairing.hidden = !acceptingPhotos;
   if (localUpload) localUpload.hidden = !acceptingPhotos;
+  if (scanPhotos) {
+    scanPhotos.hidden = !Object.keys(scan.photos).length;
+    for (const figure of scanPhotos.querySelectorAll("[data-photo-side]")) {
+      const url = scan.photos[figure.dataset.photoSide];
+      const image = figure.querySelector("img");
+      if (url && image.getAttribute("src") !== url) image.src = url;
+      image.hidden = !url;
+      figure.querySelector(".placeholder").hidden = Boolean(url);
+    }
+  }
 
   if (retake && scan.attempt !== currentScan?.attempt) {
     const hasLocalPhotos = [...sideControls.values()].some((control) => control.file);

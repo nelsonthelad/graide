@@ -29,7 +29,7 @@ class Capture:
     images: dict[str, Path]
 
 
-def read_photo(upload: FileStorage | None) -> Photo:
+def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> Photo:
     if upload is None:
         raise ValueError("Take or choose a photo.")
     content = upload.stream.read(MAX_IMAGE_BYTES + 1)
@@ -40,7 +40,7 @@ def read_photo(upload: FileStorage | None) -> Photo:
 
     try:
         with Image.open(BytesIO(content), formats=tuple(FORMATS)) as image:
-            if image.width * image.height > MAX_IMAGE_PIXELS:
+            if image.width * image.height > (max_pixels or MAX_IMAGE_PIXELS):
                 raise ValueError("Choose a photo that is 25 megapixels or smaller.")
             if getattr(image, "n_frames", 1) != 1:
                 raise ValueError("Choose a still photo.")
