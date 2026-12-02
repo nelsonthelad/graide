@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 1080 764">
-<title>GrAIde camera holder v0.7 | Upper tray and side supports</title>
+<title>GrAIde camera holder v0.8 | Upper tray and side supports</title>
 <style>
   text { font: 14px Arial, sans-serif; fill: #243642; }
   .kicker, .subhead { font-size: 13px; font-weight: 700; letter-spacing: 1px; fill: #225c61; }
@@ -15,7 +15,7 @@
 <rect width="1080" height="764" fill="white"/>
 <text x="36" y="31" class="kicker" text-anchor="start">GRAIDE / HARDWARE</text>
 <text x="36" y="64" class="title" text-anchor="start">Upper tray and side supports</text>
-<text x="1044" y="60" class="kicker" text-anchor="end">v0.7  /  PROVISIONAL</text>
+<text x="1044" y="60" class="kicker" text-anchor="end">v0.8  /  PROVISIONAL</text>
 <line x1="36" y1="78" x2="1044" y2="78" class="rule"/>
 <text x="38" y="103" class="subhead" text-anchor="start">HOLLOW LID / UNDERSIDE</text><g transform="translate(255,366) scale(1.6,-1.6)" stroke-width="0.5"  fill="none">
        <!-- hidden lines -->
@@ -92,7 +92,7 @@
 
        </g>
     </g>
-    
+
 <line x1="123.79999999999998" y1="225.2" x2="123.79999999999998" y2="143" class="extension"/><line x1="386.20000000000005" y1="225.2" x2="386.20000000000005" y2="143" class="extension"/><line x1="123.79999999999998" y1="143" x2="386.20000000000005" y2="143" class="dimension"/><text x="255.0" y="137" class="value" text-anchor="middle">164</text><line x1="123.79999999999998" y1="225.2" x2="38" y2="225.2" class="extension"/><line x1="123.79999999999998" y1="506.8" x2="38" y2="506.8" class="extension"/><line x1="38" y1="225.2" x2="38" y2="506.8" class="dimension"/><text x="45" y="370.0" class="value" text-anchor="start">176</text><text x="255" y="631" class="" text-anchor="middle">Front / card loading edge</text><text x="38" y="634" class="subhead" text-anchor="start">LID AND LOAD POSTS</text><text x="38" y="661" class="" text-anchor="start">Height 14, skin 1.6, ribs 5 deep from top.</text><text x="38" y="682" class="" text-anchor="start">Four Ø4.5 through, Ø8.5 × 3.2 underside recess.</text><text x="38" y="703" class="" text-anchor="start">Posts land on shell pads. The centre taper carries the cup.</text><text x="498" y="103" class="subhead" text-anchor="start">SIDE SUPPORT / OUTSIDE</text><g transform="translate(665,563) scale(1.6,-1.6)" stroke-width="0.5"  fill="none">
        <!-- hidden lines -->
        <g  stroke="rgb(160,160,160)" fill="none" stroke-dasharray="0.5,0.5" >
@@ -124,7 +124,7 @@
 
        </g>
     </g>
-    
+
 <line x1="684.2" y1="427.79999999999995" x2="712.2" y2="427.79999999999995" class="extension"/><line x1="684.2" y1="563" x2="712.2" y2="563" class="extension"/><line x1="712.2" y1="427.79999999999995" x2="712.2" y2="563" class="dimension"/><text x="719.2" y="499.4" class="value" text-anchor="start">84.5</text><line x1="543.4" y1="427.79999999999995" x2="543.4" y2="402.79999999999995" class="extension"/><line x1="684.2" y1="427.79999999999995" x2="684.2" y2="402.79999999999995" class="extension"/><line x1="543.4" y1="402.79999999999995" x2="684.2" y2="402.79999999999995" class="dimension"/><text x="613.8" y="396.79999999999995" class="value" text-anchor="middle">88</text><text x="806" y="179" class="subhead" text-anchor="start">MOUNTING DATUMS</text><text x="806" y="206" class="" text-anchor="start">Post centres X ±68</text><text x="806" y="227" class="" text-anchor="start">Post centres Y -68 and 4</text><text x="806" y="248" class="" text-anchor="start">Y is positive toward rear.</text><text x="806" y="269" class="" text-anchor="start">Post pitch X 136</text><text x="806" y="290" class="" text-anchor="start">Post pitch Y 72</text><text x="806" y="311" class="" text-anchor="start">Tray screw centres X ±54, Y ±79</text><text x="806" y="372" class="subhead" text-anchor="start">SIDE SUPPORT × 2</text><text x="806" y="399" class="" text-anchor="start">Posts 16 × 16</text><text x="806" y="420" class="" text-anchor="start">Web 4 thick</text><text x="806" y="441" class="" text-anchor="start">Four Ø5.2 × 8 pilot holes</text><text x="806" y="462" class="" text-anchor="start">Two per end, centred on posts.</text>
 <line x1="36" y1="718" x2="1044" y2="718" class="rule"/>
 <text x="36" y="743" class="" text-anchor="start">Millimetres  /  Do not scale drawing  /  Physical fit and capture pending</text>

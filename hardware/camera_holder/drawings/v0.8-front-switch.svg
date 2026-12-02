@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 1080 764">
-<title>GrAIde camera holder v0.7 | Front rocker-switch mount</title>
+<title>GrAIde camera holder v0.8 | Front rocker-switch mount</title>
 <style>
   text { font: 14px Arial, sans-serif; fill: #243642; }
   .kicker, .subhead { font-size: 13px; font-weight: 700; letter-spacing: 1px; fill: #225c61; }
@@ -15,7 +15,7 @@
 <rect width="1080" height="764" fill="white"/>
 <text x="36" y="31" class="kicker" text-anchor="start">GRAIDE / HARDWARE</text>
 <text x="36" y="64" class="title" text-anchor="start">Front rocker-switch mount</text>
-<text x="1044" y="60" class="kicker" text-anchor="end">v0.7  /  PROVISIONAL</text>
+<text x="1044" y="60" class="kicker" text-anchor="end">v0.8  /  PROVISIONAL</text>
 <line x1="36" y1="78" x2="1044" y2="78" class="rule"/>
 <text x="38" y="119" class="subhead" text-anchor="start">LOWER SHELL / FROM CARD LOADING EDGE</text><g transform="translate(525,355) scale(4.3,-4.3)" stroke-width="0.186046511627907"  fill="none">
        <!-- hidden lines -->
@@ -46,7 +46,7 @@
 
        </g>
     </g>
-    
+
 <line x1="525" y1="365" x2="525" y2="215" class="datum"/><line x1="586.9200000000001" y1="273.3" x2="586.9200000000001" y2="197" class="extension"/><line x1="669.48" y1="273.3" x2="669.48" y2="197" class="extension"/><line x1="586.9200000000001" y1="197" x2="669.48" y2="197" class="dimension"/><text x="628.2" y="191" class="value" text-anchor="middle">19.2</text><line x1="669.48" y1="273.3" x2="701.48" y2="273.3" class="extension"/><line x1="669.48" y1="329.2" x2="701.48" y2="329.2" class="extension"/><line x1="701.48" y1="273.3" x2="701.48" y2="329.2" class="dimension"/><text x="708.48" y="305.25" class="value" text-anchor="start">13</text><line x1="525" y1="301.25" x2="525" y2="415" class="extension"/><line x1="628.2" y1="301.25" x2="628.2" y2="415" class="extension"/><line x1="525" y1="415" x2="628.2" y2="415" class="dimension"/><text x="576.6" y="409" class="value" text-anchor="middle">24 from centre</text><line x1="669.48" y1="301.25" x2="781.48" y2="301.25" class="extension"/><line x1="669.48" y1="355" x2="781.48" y2="355" class="extension"/><line x1="781.48" y1="301.25" x2="781.48" y2="355" class="dimension"/><text x="788.48" y="332.125" class="value" text-anchor="start">12.5</text><text x="38" y="500" class="subhead" text-anchor="start">SNAP-IN CUTOUT</text><text x="38" y="527" class="" text-anchor="start">Opening 19.2 × 13 through the front wall.</text><text x="38" y="548" class="" text-anchor="start">Clip land 2 thick. Insert the rocker from outside.</text><text x="38" y="569" class="" text-anchor="start">Reserve 26 behind the outer face for terminals and wires.</text><text x="550" y="500" class="subhead" text-anchor="start">MEASURE THE PURCHASED SWITCH</text><text x="550" y="527" class="" text-anchor="start">Confirm cutout, corner radius, bezel and panel thickness range.</text><text x="550" y="548" class="" text-anchor="start">Check clip travel, terminal depth and wire bend with the tray fitted.</text><text x="550" y="569" class="" text-anchor="start">Update the rocker dimensions before printing the shell.</text>
 <line x1="36" y1="718" x2="1044" y2="718" class="rule"/>
 <text x="36" y="743" class="" text-anchor="start">Millimetres  /  Do not scale drawing  /  Physical fit and capture pending</text>
