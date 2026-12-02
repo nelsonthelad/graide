@@ -112,9 +112,9 @@ for the checkpoint argument, connectivity checks, and rehearsal steps.
 │   └── reports/                  # Course report drafts and final documentation
 ├── hardware/
 │   └── camera_holder/
-│       ├── cad/                  # Editable CAD source files
-│       ├── exports/              # STEP, STL, 3MF, or other fabrication exports
-│       └── drawings/             # Dimensions, assembly drawings, and reference images
+│       ├── drawings/             # Dimensioned and assembly drawings
+│       ├── exports/              # STEP solids and printable STLs
+│       └── references/           # Component dimensions and design references
 ├── models/
 │   ├── checkpoints/              # ResNet training checkpoints
 │   └── trained/                  # Final networks, random forests, and fitted transforms
@@ -212,14 +212,11 @@ document their storage location and retrieval process when those exist.
 
 ## Camera holder
 
-Store editable designs in `hardware/camera_holder/cad/`, fabrication/interchange
-files in `hardware/camera_holder/exports/`, and dimensioned drawings or assembly
-references in `hardware/camera_holder/drawings/`.
-
 The holder is intended to support consistent camera position and card alignment
 when photographing front and back images against a plain dark background with
-even lighting. Dimensions, CAD software, materials, and fabrication settings will
-be documented once the design is made.
+even lighting. The [camera holder hardware README](hardware/camera_holder/README.md)
+links to the STEP models, print-ready STLs, and drawings, and lists the
+measurements still needed for physical validation.
 
 ## Proposal milestones
 
