@@ -6,13 +6,14 @@
      data-status="{{ url_for('scan_status', scan_id=scan_id) }}"
      data-upload="{{ url_for('upload_pair', scan_id=scan_id) }}"
      data-grade="{{ url_for('request_grade', scan_id=scan_id) }}"
+     {% if capture_only %}data-next="{{ url_for('next_card', scan_id=scan_id) }}"{% endif %}
      data-max-bytes="{{ max_image_bytes }}"
      data-phone="{{ 'true' if is_phone else 'false' }}">
   <div class="scan-heading">
-    <h1>{{ 'Capture card photos' if is_phone else 'Card scan' }}</h1>
+    <h1>{{ 'Card collection' if capture_only else ('Capture card photos' if is_phone else 'Card scan') }}</h1>
     {% if not is_phone %}
     <form action="{{ url_for('new_scan') }}" method="post">
-      <button class="secondary" type="submit">Start a new scan</button>
+      <button class="secondary" type="submit">{{ 'Start a new session' if capture_only else 'Start a new scan' }}</button>
     </form>
     {% endif %}
   </div>
@@ -28,6 +29,15 @@
     </div>
     <ul id="scan-errors" class="error" hidden></ul>
   </section>
+
+  {% if capture_only %}
+  <div class="panel card-name-field" id="card-name-field" hidden>
+    <label for="card-name">Card name</label>
+    <input id="card-name" type="text" maxlength="{{ max_card_name }}" placeholder="Pikachu 025/165" autocomplete="off" aria-describedby="card-name-help card-name-error">
+    <p id="card-name-help" class="secondary-text">Used for the folder name. Add the card number to distinguish variants.</p>
+    <p id="card-name-error" class="error" role="alert" hidden></p>
+  </div>
+  {% endif %}
 
   {% if not is_phone %}
   <div id="waiting-tools" class="scan-columns">
@@ -85,11 +95,13 @@
         {% endfor %}
         </div>
         <p id="upload-message" role="status" hidden></p>
-        <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }}</button>
+        <button id="submit-photos" type="submit">{{ 'Save card' if capture_only else ('Upload both photos' if is_phone else 'Grade card') }}</button>
       </form>
   {% if not is_phone %}
     </section>
   </div>
+  {% endif %}
+  {% if not is_phone or capture_only %}
   <section id="scan-photos" class="scan-columns" aria-label="Card photos" hidden>
     {% for side in sides %}
     <figure class="live-photo" data-photo-side="{{ side }}">
@@ -107,11 +119,16 @@
   <div id="scan-footer" class="scan-footer" hidden>
     <p id="capture-id" class="secondary-text" hidden></p>
     {% if not is_phone %}
-    <button id="desktop-grade" type="button" hidden disabled>Grade card</button>
+    <button id="desktop-grade" type="button" hidden disabled>{{ 'Save card' if capture_only else 'Grade card' }}</button>
     <p id="grade-message" role="status" hidden></p>
+    {% endif %}
+    {% if capture_only %}
+    <button id="next-card" type="button" hidden>Next card</button>
+    <p id="next-card-error" class="error" role="alert" hidden></p>
     {% endif %}
   </div>
 
+  {% if not capture_only %}
   <section id="results" class="panel" aria-labelledby="result-heading" hidden>
     <h2 id="result-heading">Predicted PSA grade</h2>
     <p id="grade"></p>
@@ -123,6 +140,7 @@
       <div id="annotations" class="photo-grid"></div>
     </div>
   </section>
+  {% endif %}
   <noscript>Enable JavaScript to upload photos and follow scan progress.</noscript>
 </div>
 <script src="{{ url_for('static', filename='demo.js') }}" defer></script>

@@ -16,6 +16,11 @@ const dropPhotos = document.querySelector("#drop-photos");
 const footer = document.querySelector("#scan-footer");
 const desktopGrade = document.querySelector("#desktop-grade");
 const gradeMessage = document.querySelector("#grade-message");
+const cardNameField = document.querySelector("#card-name-field");
+const cardName = document.querySelector("#card-name");
+const cardNameError = document.querySelector("#card-name-error");
+const nextCard = document.querySelector("#next-card");
+const nextCardError = document.querySelector("#next-card-error");
 const form = document.querySelector("#photos");
 const submit = document.querySelector("#submit-photos");
 const uploadMessage = document.querySelector("#upload-message");
@@ -171,9 +176,17 @@ desktopGrade?.addEventListener("click", async () => {
   desktopGrade.disabled = true;
   showText(gradeMessage, "");
   try {
-    const response = await fetch(scanPage.dataset.grade, { method: "POST" });
+    const body = new FormData();
+    body.set("attempt", currentScan.attempt);
+    if (cardName) {
+      body.set("card_name", cardName.value.trim());
+      showText(cardNameError, "");
+    }
+    const response = await fetch(scanPage.dataset.grade, { method: "POST", body });
     if (!response.ok) {
-      showText(gradeMessage, "Check that both photos are ready and try again.");
+      const data = await response.json();
+      if (data.name_error && cardNameError) showText(cardNameError, data.name_error);
+      else showText(gradeMessage, data.message || "Check that both photos are ready and try again.");
     } else if (currentScan.stage === "waiting" || Object.keys(currentScan.side_errors).length) {
       showText(gradeMessage, "Requested both original photos from the phone.");
     }
@@ -181,6 +194,25 @@ desktopGrade?.addEventListener("click", async () => {
     showText(gradeMessage, "Could not reach the laptop. Try again.");
   } finally {
     sendingGrade = false;
+  }
+});
+
+cardName?.addEventListener("input", () => showText(cardNameError, ""));
+
+nextCard?.addEventListener("click", async () => {
+  const attempt = currentScan.attempt;
+  const body = new FormData();
+  body.set("attempt", attempt);
+  nextCard.disabled = true;
+  showText(nextCardError, "");
+  try {
+    const response = await fetch(scanPage.dataset.next, { method: "POST", body });
+    if (!response.ok && response.status !== 409) throw new Error("Could not advance");
+  } catch {
+    if (currentScan.attempt === attempt) {
+      showText(nextCardError, "Could not start the next card. Try again.");
+      nextCard.disabled = false;
+    }
   }
 });
 
@@ -226,36 +258,54 @@ function renderResult(result) {
 }
 
 function renderScan(scan) {
+  if (cardName && currentScan && scan.attempt !== currentScan.attempt) {
+    choosingOnDesktop = false;
+    cardName.value = "";
+    for (const control of sideControls.values()) updateSelection(control, null);
+    showText(cardNameError, "");
+    showText(nextCardError, "");
+    showText(uploadMessage, "");
+    if (chooseError) showText(chooseError, "");
+    if (gradeMessage) showText(gradeMessage, "");
+    nextCard.disabled = false;
+    window.scrollTo(0, 0);
+  }
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
   const waitingForPhone = !isPhone && scan.stage === "waiting" && !choosingOnDesktop;
   const phonePaired = scan.phone_connected;
   const saved = scan.capture_id;
+  const collected = scan.stage === "saved";
   const showRetry = scan.stage === "failed" && saved && !retake;
   const showPhoneGrade = phonePaired && acceptingPhotos && !choosingOnDesktop;
   banner.dataset.tone = scan.stage === "failed" ? "warning"
-    : scan.stage === "complete" || (scan.stage === "waiting" && phonePaired) ? "connected"
+    : scan.stage === "complete" || collected || (scan.stage === "waiting" && phonePaired) ? "connected"
     : scan.stage === "waiting" ? "waiting" : "working";
   showText(statusTitle, scan.error_title || (showRetry ? "Grading unavailable" : ""));
   showText(statusLine, waitingForPhone
     ? phonePaired ? "Phone connected. Take the front and back photos." : "Waiting for your phone to connect"
     : scan.message);
-  showText(captureId, saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
-  captureId.title = saved || "";
+  const folder = scan.saved_folder;
+  showText(captureId, folder ? `Saved in ${folder}/` : saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
+  captureId.title = folder || saved || "";
   footer.hidden = !(saved || showPhoneGrade);
   footer.classList.toggle("centered", !saved);
   form.hidden = !acceptingPhotos || (!isPhone && !choosingOnDesktop);
+  if (cardNameField) {
+    cardNameField.hidden = !acceptingPhotos;
+    nextCard.hidden = !collected;
+  }
   if (connection) {
     connection.classList.toggle("connected", phonePaired);
     showText(connectionLabel, phonePaired ? "Phone connected" : "No phone connected");
     waitingTools.hidden = !acceptingPhotos || (phonePaired && !choosingOnDesktop);
     desktopGrade.hidden = !(showRetry || showPhoneGrade);
     desktopGrade.disabled = sendingGrade || (!showRetry && !scan.phone_grade_ready);
-    desktopGrade.textContent = showRetry ? "Retry grading" : "Grade card";
+    desktopGrade.textContent = cardName ? "Save card" : showRetry ? "Retry grading" : "Grade card";
     if (!acceptingPhotos) showText(gradeMessage, "");
   }
   if (scanPhotos) {
-    scanPhotos.hidden = !(phonePaired || saved || Object.keys(scan.photos).length);
+    scanPhotos.hidden = isPhone ? !collected : !(phonePaired || saved || Object.keys(scan.photos).length);
     for (const figure of scanPhotos.querySelectorAll("[data-photo-side]")) {
       const url = scan.photos[figure.dataset.photoSide];
       const image = figure.querySelector("img");
@@ -280,14 +330,16 @@ function renderScan(scan) {
     ),
   );
   scanErrors.hidden = !scanErrors.children.length;
-  if (scan.result && results.hidden) renderResult(scan.result);
-  if (!isPhone && !acceptingPhotos && scan.stage !== currentScan?.stage
-      && (scan.stage === "complete" || scan.stage === "failed")) {
+  if (scan.result && results?.hidden) renderResult(scan.result);
+  if (scan.stage !== currentScan?.stage
+      && (collected || (!isPhone && !acceptingPhotos
+          && (scan.stage === "complete" || scan.stage === "failed")))) {
     window.scrollTo(0, 0);
   }
   currentScan = scan;
   if (isPhone && acceptingPhotos && scan.grade_request && scan.grade_request !== requestedGrade) {
     requestedGrade = scan.grade_request;
+    if (cardName && scan.requested_card_name) cardName.value = scan.requested_card_name;
     form.requestSubmit();
   }
 }
@@ -299,6 +351,7 @@ async function poll() {
       form.hidden = true;
       if (waitingTools) waitingTools.hidden = true;
       if (scanPhotos) scanPhotos.hidden = true;
+      if (cardNameField) cardNameField.hidden = true;
       footer.hidden = true;
       showText(statusTitle, "");
       banner.dataset.tone = "warning";
@@ -317,8 +370,15 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (uploading || !currentScan) return;
   const body = new FormData();
-  body.set("attempt", currentScan.attempt);
+  const attempt = currentScan.attempt;
+  body.set("attempt", attempt);
   let valid = true;
+  if (cardName) {
+    const name = cardName.value.trim();
+    showText(cardNameError, name ? "" : "Enter a card name.");
+    if (!name) valid = false;
+    body.set("card_name", name);
+  }
   for (const [side, control] of sideControls) {
     const { file } = control;
     let error = "";
@@ -339,6 +399,8 @@ form.addEventListener("submit", async (event) => {
   try {
     const response = await fetch(scanPage.dataset.upload, { method: "POST", body });
     const data = await response.json();
+    if (cardName && currentScan.attempt !== attempt) return;
+    if (cardNameError && data.name_error) showText(cardNameError, data.name_error);
     for (const [side, message] of Object.entries(data.side_errors ?? {})) {
       showText(sideControls.get(side).error, message);
     }

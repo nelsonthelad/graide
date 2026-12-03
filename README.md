@@ -66,7 +66,7 @@ version with `%pip install uv==0.10.12` and set the environment directory with
 Run project commands through `!uv run --no-sync` to use the locked Python 3.12
 environment from notebook cells.
 
-## Run the demo
+## Collect card photos
 
 On the laptop, from the repository root, use the Python 3.12 setup above:
 
@@ -76,10 +76,12 @@ uv sync --locked --extra cpu
 uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000
 ```
 
-Open `http://<laptop-LAN-IP>:8000` on the laptop and select **Start a scan**.
-Scan the QR code with the phone camera and submit the **Front** and **Back**
-photos. The laptop updates automatically. See the [demo runbook](docs/design/demo.md)
-for the checkpoint argument, connectivity checks, and rehearsal steps.
+Open `http://<laptop-LAN-IP>:8000` on the laptop and select **Start collecting**.
+Scan the QR code with your phone once, then enter a card name, capture both
+sides, and choose **Save card**. Choose **Next card** on either device to
+continue. The app saves the originals under `data/raw/phone_photos/collection/`
+by default. Use `--capture-dir "/path/to/card photos"` to choose another folder.
+See the [demo runbook](docs/design/demo.md) for the grading mode and connectivity checks.
 
 ## Planned scope
 

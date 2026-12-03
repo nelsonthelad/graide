@@ -2,7 +2,7 @@
 
 ## Laptop setup
 
-The laptop runs the server and CPU inference. Use Python 3.12 on Apple Silicon
+The laptop runs the server and saves the photos to disk. Use Python 3.12 on Apple Silicon
 macOS or Linux x86-64 with the repository's locked CPU setup. Put the phone and
 laptop on the same trusted Wi-Fi and run the server from the repository root.
 
@@ -12,11 +12,9 @@ uv sync --locked --extra cpu
 uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000
 ```
 
-For grading, append `--checkpoint models/trained/<paired-model-file>` to the
-launch command with your actual local checkpoint. The upload flow runs without
-weights and confirms the saved capture ID before reporting that weights are
-unavailable. Scan links and live status expire when the server stops. The
-photos already saved remain on disk.
+For the grading demo, append `--checkpoint models/trained/<paired-model-file>`
+to the launch command with your actual local checkpoint. Scan links and live
+status expire when the server stops. Saved photos remain on disk.
 
 Find the laptop's Wi-Fi IPv4 address in macOS Wi-Fi settings under **Details**
 and **TCP/IP**, or with `ip -4 address` on Linux. Open
@@ -28,7 +26,22 @@ If presenting from `localhost` on the laptop, pass
 `--lan-url http://<laptop-LAN-IP>:8000` so the generated QR code uses the Wi-Fi
 address.
 
-## Rehearsal
+## Capture-only collection
+
+1. On the laptop, choose **Start collecting** and open the QR code on the phone.
+2. Take or choose the front and back photos, enter a name such as
+   `Pikachu 025/165`, and choose **Save card**. You can save from either device.
+   For desktop-only use, choose the photos directly on the laptop.
+3. The laptop saves the pair as `front.jpg` and `back.jpg` (or `.png`, matching
+   the originals) and a small `capture.json` in a folder such as
+   `data/raw/phone_photos/collection/Pikachu 025-165/`. Reusing a name adds
+   a numeric suffix to the folder so each pair stays separate.
+4. Choose **Next card** on either device. Both views clear the saved pair and
+   stay connected for the next card.
+
+Use `--capture-dir "/path/to/card photos"` to set the parent folder.
+
+## Grading rehearsal
 
 1. Start a scan on the laptop. Verify the phone opens that scan using the QR
    code and that the laptop displays **Waiting for front and back photos**.

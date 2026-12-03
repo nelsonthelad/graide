@@ -44,12 +44,84 @@ def start_scan(client):
     return scan
 
 
-def upload(client, scan, front=None, back=None, attempt=0):
+def upload(client, scan, front=None, back=None, attempt=0, card_name=None):
     data = {"attempt": str(attempt)}
+    if card_name is not None:
+        data["card_name"] = card_name
     for side, image in {"front": front, "back": back}.items():
         if image is not None:
             data[side] = (BytesIO(image), "photo.txt", "text/plain")
     return client.post(scan + "/photos", data=data)
+
+
+def test_capture_only_saves_named_pairs_and_advances_both_devices(tmp_path):
+    def grade(*args):
+        pytest.fail("Capture-only upload must not call the grader")
+
+    app = create_app(capture_only=True, capture_root=tmp_path, grader=grade)
+    laptop, phone = app.test_client(), app.test_client()
+    assert b"Start collecting" in laptop.get("/").data
+    scan = start_scan(laptop)
+    phone_url = "/capture/" + scan.rsplit("/", 1)[-1]
+    assert phone.get(phone_url).status_code == 200
+    front, back = image_bytes(), image_bytes("PNG")
+    status = scan + "/status"
+    next_url = scan + "/next"
+
+    assert laptop.post(next_url, data={"attempt": "0"}).status_code == 409
+    assert upload(phone, scan, front, back).json == {"name_error": "Enter a card name."}
+    assert upload(phone, scan, front, back, card_name="...").status_code == 422
+    assert not list(tmp_path.iterdir())
+
+    name = "Pikachu 025/165"
+    posted = upload(phone, scan, front, back, card_name=name)
+    assert posted.status_code == 202
+    saved = laptop.get(status).json
+    assert saved["stage"] == "saved"
+    assert saved["result"] is None
+    assert saved["saved_folder"] == "Pikachu 025-165"
+    folder = tmp_path / saved["saved_folder"]
+    assert (folder / "front.jpg").read_bytes() == front
+    assert (folder / "back.png").read_bytes() == back
+    assert json.loads((folder / "capture.json").read_text())["card_name"] == name
+    assert upload(phone, scan, front, back, card_name=name).status_code == 409
+
+    assert phone.post(next_url, data={"attempt": "0"}).status_code == 204
+    waiting = laptop.get(status).json
+    assert waiting["stage"] == "waiting"
+    assert waiting["attempt"] == 1
+    assert waiting["phone_connected"]
+    assert not waiting["photos"]
+    assert upload(phone, scan, front, back, card_name=name).status_code == 409
+
+    for side in ("front", "back"):
+        assert (
+            phone.post(
+                scan + f"/preview/{side}",
+                data={"attempt": "1", "preview": (BytesIO(front), "preview.jpg")},
+            ).status_code
+            == 204
+        )
+    assert (
+        laptop.post(
+            scan + "/grade", data={"attempt": "1", "card_name": name}
+        ).status_code
+        == 202
+    )
+    relay = phone.get(status).json
+    assert relay["requested_card_name"] == name
+    assert relay["grade_request"]
+    assert (
+        upload(phone, scan, back, front, attempt=1, card_name=name).status_code == 202
+    )
+    second = laptop.get(status).json
+    assert second["saved_folder"] == "Pikachu 025-165 (2)"
+    assert (tmp_path / second["saved_folder"] / "front.png").read_bytes() == back
+    assert (folder / "front.jpg").read_bytes() == front
+    assert laptop.post(next_url, data={"attempt": "0"}).status_code == 409
+    assert laptop.post(next_url, data={"attempt": "1"}).status_code == 204
+    assert phone.get(status).json["attempt"] == 2
+    assert phone.get(phone_url).status_code == 200
 
 
 def finished(client, scan):

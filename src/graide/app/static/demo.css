@@ -221,6 +221,21 @@ button:disabled { color: var(--muted); background: #c9d2df; border-color: #c9d2d
 #grade-message { flex-basis: 100%; font-size: 14px; color: var(--muted); text-align: center; }
 
 .capture-form, #results { padding: clamp(16px, 3vw, 24px); }
+.card-name-field { display: grid; gap: 8px; padding: 16px 20px; }
+.card-name-field label { font-weight: 700; }
+.card-name-field input {
+  width: min(100%, 28rem);
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #c3cbd9;
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+}
+#next-card-error { flex-basis: 100%; }
+.phone-scan #scan-photos { order: 1; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone-scan .live-photo { min-height: 0; padding: 10px; }
+.phone-scan .live-photo img { height: 130px; }
 .capture-instructions { display: grid; gap: 4px; margin-bottom: 14px; font-size: 14px; }
 .secondary-text { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 #local-upload .photo-grid { gap: 10px; }

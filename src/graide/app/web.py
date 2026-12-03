@@ -19,10 +19,12 @@ from flask import (
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .capture import (
+    MAX_CARD_NAME,
     MAX_IMAGE_BYTES,
     MAX_REQUEST_BYTES,
     SIDES,
     Capture,
+    card_folder_name,
     read_photo,
     save_capture,
 )
@@ -31,12 +33,14 @@ from .grading import GradingError, grade_capture
 STAGE_MESSAGES = {
     "waiting": "Waiting for front and back photos.",
     "saving": "Saving the original photos.",
+    "saved": "Card saved. You can move on to the next card.",
     "queued": "Photos saved. Waiting to preprocess.",
     "preprocessing": "Isolating the card on both sides.",
     "grading": "Predicting the grade.",
     "complete": "Grading complete.",
     "failed": "This scan needs attention.",
 }
+COLLECTION_ROOT = Path("data/raw/phone_photos/collection")
 ANNOTATION_MIME_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -52,6 +56,7 @@ class Scan:
     previews: dict[str, tuple[str, bytes]] = field(default_factory=dict)
     phone_connected: bool = False
     grade_request: str | None = None
+    requested_card_name: str = ""
     message: str | None = None
     error_title: str | None = None
     side_errors: dict[str, str] = field(default_factory=dict)
@@ -77,7 +82,8 @@ class Scan:
 
 def create_app(
     *,
-    capture_root: Path = Path("data/raw/phone_photos"),
+    capture_root: Path | None = None,
+    capture_only: bool = False,
     output_root: Path = Path("data/interim") / "demo",
     checkpoint: Path | None = None,
     lan_url: str | None = None,
@@ -85,7 +91,8 @@ def create_app(
 ) -> Flask:
     app = Flask(__name__)
     app.config.update(MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES, MAX_FORM_PARTS=8)
-    capture_root = capture_root.resolve()
+    default_root = COLLECTION_ROOT if capture_only else COLLECTION_ROOT.parent
+    capture_root = (capture_root or default_root).expanduser().resolve()
     output_root = output_root.resolve()
     checkpoint = checkpoint.resolve() if checkpoint else None
     scans: dict[str, Scan] = {}
@@ -115,7 +122,7 @@ def create_app(
 
     @app.get("/")
     def home():
-        return render_template("home.html")
+        return render_template("home.html", capture_only=capture_only)
 
     @app.post("/scans")
     def new_scan():
@@ -132,6 +139,8 @@ def create_app(
             scan_id=scan_id,
             phone_url=phone_url(scan_id),
             is_phone=False,
+            capture_only=capture_only,
+            max_card_name=MAX_CARD_NAME,
             sides=SIDES,
             max_image_bytes=MAX_IMAGE_BYTES,
         )
@@ -144,6 +153,8 @@ def create_app(
             "scan.html",
             scan_id=scan_id,
             is_phone=True,
+            capture_only=capture_only,
+            max_card_name=MAX_CARD_NAME,
             sides=SIDES,
             max_image_bytes=MAX_IMAGE_BYTES,
         )
@@ -194,8 +205,12 @@ def create_app(
                 or STAGE_MESSAGES[scan.stage],
                 "attempt": scan.attempt,
                 "capture_id": scan.capture.id if scan.capture else None,
+                "saved_folder": scan.capture.images["front"].parent.name
+                if capture_only and scan.capture
+                else None,
                 "phone_connected": scan.phone_connected,
                 "grade_request": scan.grade_request,
+                "requested_card_name": scan.requested_card_name,
                 "phone_grade_ready": scan.can_request_phone_grade(),
                 "error_title": scan.error_title,
                 "photos": photo_urls,
@@ -279,18 +294,51 @@ def create_app(
 
     @app.post("/scans/<scan_id>/grade")
     def request_grade(scan_id):
+        card_name = request.form.get("card_name", "").strip() if capture_only else ""
+        if card_name:
+            try:
+                card_folder_name(card_name)
+            except ValueError as error:
+                return {"name_error": str(error)}, 422
         with lock:
             scan = get_scan(scan_id)
-            if scan.stage == "failed" and scan.capture and not scan.side_errors:
+            if capture_only and not scan.accepts(request.form.get("attempt", type=int)):
+                return {
+                    "message": "This card has changed. Check its current status."
+                }, 409
+            if (
+                not capture_only
+                and scan.stage == "failed"
+                and scan.capture
+                and not scan.side_errors
+            ):
                 scan.stage = "queued"
                 scan.message = None
                 scan.error_title = None
                 executor.submit(run_grading, scan, scan.capture)
             elif scan.can_request_phone_grade():
                 scan.grade_request = uuid4().hex
+                scan.requested_card_name = card_name
             else:
-                return {"message": "Wait until both sides are ready to grade."}, 409
+                return {"message": "Wait until both photos are ready."}, 409
         return "", 202
+
+    @app.post("/scans/<scan_id>/next")
+    def next_card(scan_id):
+        if not capture_only:
+            abort(404)
+        with lock:
+            scan = get_scan(scan_id)
+            if scan.stage != "saved" or scan.attempt != request.form.get(
+                "attempt", type=int
+            ):
+                return {
+                    "message": "This card has changed. Check its current status."
+                }, 409
+            scans[scan_id] = Scan(
+                attempt=scan.attempt + 1, phone_connected=scan.phone_connected
+            )
+        return "", 204
 
     @app.post("/scans/<scan_id>/photos")
     def upload_pair(scan_id):
@@ -310,6 +358,12 @@ def create_app(
                 errors[side] = str(error)
         if errors:
             return {"side_errors": errors}, 422
+        card_name = request.form.get("card_name", "").strip() if capture_only else None
+        if card_name is not None:
+            try:
+                card_folder_name(card_name)
+            except ValueError as error:
+                return {"name_error": str(error)}, 422
 
         with lock:
             if not scan.accepts(attempt):
@@ -320,7 +374,7 @@ def create_app(
             scan.stage = "saving"
 
         try:
-            capture = save_capture(capture_root, photos)
+            capture = save_capture(capture_root, photos, card_name=card_name)
         except OSError:
             app.logger.exception("Could not save capture for scan %s", scan_id)
             with lock:
@@ -336,8 +390,9 @@ def create_app(
             scan.error_title = None
             scan.grade_request = None
             scan.side_errors = {}
-            scan.stage = "queued"
-        executor.submit(run_grading, scan, capture)
+            scan.stage = "saved" if capture_only else "queued"
+        if not capture_only:
+            executor.submit(run_grading, scan, capture)
         return {"capture_id": capture.id}, 202
 
     return app
