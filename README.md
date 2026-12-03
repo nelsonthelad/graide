@@ -81,6 +81,33 @@ Scan the QR code with the phone camera and submit the **Front** and **Back**
 photos. The laptop updates automatically. See the [demo runbook](docs/design/demo.md)
 for the checkpoint argument, connectivity checks, and rehearsal steps.
 
+## Collect data
+
+Every source writes one row per card to `data/manifests/cards.csv`
+(`graide.collection.manifest`), with paths relative to `data/`. `grade` holds
+only grades PSA assigned; team estimates for raw cards go in `human_grade`.
+
+```sh
+# PSA 10 scans (needs PSA_API_TOKEN and REEF_API_KEY), then merge into cards.csv
+uv run --script scripts/collect_psa10_pokemon.py
+uv run --no-sync python -m graide.collection.manifest --import-psa10
+
+# PSA scans for a list of certs with known grades (1 PSA call per cert)
+uv run --no-sync python -m graide.collection.psa_certs   # reads data/manifests/psa_cert_list.csv
+
+# Photos of PSA slabs from eBay listings, all grades (needs EBAY_CLIENT_ID and
+# EBAY_CLIENT_SECRET from a Production keyset). Check the title filter first.
+uv run --no-sync python -m graide.collection.ebay --dry-run --grades 9 --per-grade 20
+uv run --no-sync python -m graide.collection.ebay
+uv run --no-sync python -m graide.collection.ebay --grades 7 6 5 4 3 --per-grade 600
+
+uv run --no-sync python -m graide.collection.manifest --summary
+```
+
+Copy `.env.example` to `.env` for the keys. eBay photos are saved under
+`data/raw/ebay_slabs/`, which Git ignores; share the folder through the team
+drive.
+
 ## Planned scope
 
 - Predict probabilities for five classes: **6 or below, 7, 8, 9, and 10**.
