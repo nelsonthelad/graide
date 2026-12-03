@@ -33,7 +33,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 from PIL import Image
 
-from ..config import DATA_DIR, load_env_file
+from ..config import DATA_DIR, load_env_file, use_system_certificates
 from .manifest import read_manifest, upsert
 
 TOKEN_URL = "https://api.ebay.com/identity/v1/oauth2/token"
@@ -233,6 +233,7 @@ def collect(client: EbayClient, grades: list[int], per_grade: int, dry_run: bool
 
 def main(argv=None) -> None:
     load_env_file()
+    use_system_certificates()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--grades", type=int, nargs="+", default=list(range(10, 0, -1)))
     parser.add_argument("--per-grade", type=int, default=400)

@@ -34,7 +34,7 @@ from urllib.request import Request, urlopen
 
 from PIL import Image
 
-from ..config import DATA_DIR, load_env_file
+from ..config import DATA_DIR, load_env_file, use_system_certificates
 from .manifest import read_manifest, upsert
 
 API = "https://api.psacard.com/publicapi/cert/GetImagesByCertNumber"
@@ -95,7 +95,10 @@ def fetch_images(cert: str, token: str, limit: int = DAILY_LIMIT):
     try:
         status, body = _get(f"{API}/{cert}", {"Authorization": f"Bearer {token}", "Accept": "application/json"})
     except (URLError, TimeoutError) as error:
-        raise StopRun(f"Could not reach PSA: {error}") from None
+        hint = ""
+        if "CERTIFICATE_VERIFY_FAILED" in str(error):
+            hint = " Fix: pip install truststore, then run again."
+        raise StopRun(f"Could not reach PSA: {error}.{hint}") from None
     _log_call(token, cert, status)
     time.sleep(1)  # one request per second, like the PSA 10 collector
     if status in (401, 403):
@@ -185,6 +188,7 @@ def collect(rows: list[dict], token: str, limit: int, include_non_english: bool)
 
 def main(argv=None) -> None:
     load_env_file()
+    use_system_certificates()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
     parser.add_argument("--limit", type=int, default=DAILY_LIMIT, help="max PSA calls today for this token")

@@ -48,3 +48,18 @@ def load_env_file(path: Path = REPO_ROOT / ".env") -> None:
             continue
         key, value = line.split("=", 1)
         os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+def use_system_certificates() -> None:
+    """Verify HTTPS with the operating system's certificate store when possible.
+
+    On Windows, Python's own certificate list often lacks the root that
+    antivirus HTTPS scanning or a campus network installs, which shows up as
+    CERTIFICATE_VERIFY_FAILED. The optional `truststore` package
+    (pip install truststore) makes Python use the Windows/macOS store instead.
+    """
+    try:
+        import truststore
+    except ImportError:
+        return
+    truststore.inject_into_ssl()
