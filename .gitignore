@@ -21,6 +21,8 @@ __pycache__/
 !/data/raw/psa_scans/.gitkeep
 /data/raw/phone_photos/*
 !/data/raw/phone_photos/.gitkeep
+/data/raw/ebay_slabs/
+/data/raw/box_photos/
 /data/interim/*
 !/data/interim/.gitkeep
 /data/processed/*
