@@ -2,42 +2,16 @@
 
 import argparse
 import hashlib
-import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 
 from ..collection.validate import load_validated_manifest
 from ..config import GRADE_CLASSES
+from .artifacts import json_bytes, publish
 from .baseline import evaluate_majority
-from .splits import SPLIT_VERSION, build_split
+from .splits import SPLIT_VERSION, build_split, load_frozen_split
 
 BASELINE_VERSION = 1
-
-
-def _json_bytes(document):
-    return (
-        json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n"
-    ).encode()
-
-
-def _publish(path, content, *, frozen=False):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
-        temporary = Path(folder) / path.name
-        temporary.write_bytes(content)
-        if not frozen:
-            temporary.replace(path)
-            return
-        try:
-            # Publishing with a hard link is atomic and cannot replace an existing file.
-            os.link(temporary, path)
-        except FileExistsError:
-            if path.read_bytes() != content:
-                raise ValueError(
-                    f"{path} is already frozen with different assignments; choose another output"
-                ) from None
 
 
 def _assert_distinct_paths(inputs, outputs):
@@ -52,36 +26,26 @@ def _assert_distinct_paths(inputs, outputs):
 
 
 def _baseline(args, manifest):
-    raw_split = args.split.read_bytes()
-    split = json.loads(raw_split)
-    if not isinstance(split, dict) or split.get("schema_version") != SPLIT_VERSION:
-        raise ValueError("Unsupported split artifact version")
-    if split.get("manifest_sha256") != manifest.sha256:
-        raise ValueError("Split manifest fingerprint does not match the input manifest")
-    expected = build_split(manifest, split.get("seed"))
-    if raw_split != _json_bytes(expected):
-        raise ValueError(
-            "Split differs from the frozen assignments for this manifest and seed"
-        )
+    expected, split_hash = load_frozen_split(args.split, manifest)
     summary, predictions = evaluate_majority(expected)
     metadata = {
         "schema_version": BASELINE_VERSION,
         "manifest_schema_version": expected["manifest_schema_version"],
         "manifest_sha256": manifest.sha256,
         "split_schema_version": SPLIT_VERSION,
-        "split_sha256": hashlib.sha256(raw_split).hexdigest(),
+        "split_sha256": split_hash,
     }
-    prediction_bytes = _json_bytes(
+    prediction_bytes = json_bytes(
         {
             **metadata,
             "class_order": list(GRADE_CLASSES),
             "cohorts": predictions,
         }
     )
-    _publish(args.predictions, prediction_bytes)
-    _publish(
+    publish(args.predictions, prediction_bytes)
+    publish(
         args.output,
-        _json_bytes(
+        json_bytes(
             {
                 **metadata,
                 **summary,
@@ -128,7 +92,7 @@ def main(argv=None) -> int:
         manifest = load_validated_manifest(args.manifest, args.data_root)
         if args.command == "split":
             artifact = build_split(manifest, args.seed)
-            _publish(args.output, _json_bytes(artifact), frozen=True)
+            publish(args.output, json_bytes(artifact), frozen=True)
             counts = ", ".join(
                 f"{partition}={len(samples)}"
                 for partition, samples in artifact["samples"].items()

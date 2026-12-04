@@ -4,9 +4,9 @@ from math import isclose, isfinite
 from pathlib import Path
 
 from .. import preprocessing
+from ..config import GRADE_CLASSES
 from .capture import SIDES, Capture
 
-GRADE_CLASSES = ("6_or_below", "7", "8", "9", "10")
 GRADE_LABELS = ("6 or below", "7", "8", "9", "10")
 
 
@@ -78,13 +78,17 @@ def grade_capture(
         )
 
     set_stage("grading")
-    load_model = _shared_function(
-        "graide.models",
-        "load_paired_model",
-        "Paired inference is unavailable. Install the shared GrAIde model pipeline.",
-    )
     try:
+        load_model = _shared_function(
+            "graide.models",
+            "load_paired_model",
+            "Paired inference is unavailable. Install the shared GrAIde model pipeline.",
+        )
         predict = load_model(checkpoint, device="cpu")
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"torch", "torchvision"}:
+            raise
+        raise GradingError("Install GrAIde with the CPU extra to load the paired model.") from exc
     except (OSError, RuntimeError, ValueError) as exc:
         raise GradingError(
             "The checkpoint could not be loaded. Check that it matches the paired CPU model."
