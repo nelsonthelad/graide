@@ -1,0 +1,2 @@
+# The fixture manifest records hashes of exact image bytes.
+*.pgm -text

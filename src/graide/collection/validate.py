@@ -373,6 +373,48 @@ def _validate_annotations(path, captures, sizes, errors):
             errors.append(f"{location}: {exc}")
 
 
+@dataclass(frozen=True)
+class ManifestCapture:
+    capture_id: str
+    physical_card_id: str
+    printed_identity_id: str
+    source: str
+    image_paths: dict[str, Path]
+    quarantine_reason: str | None
+
+
+def read_capture_manifest(path: Path, data_root: Path) -> list[ManifestCapture]:
+    """Read capture identities and resolve paths without opening image files."""
+    data_root = data_root.resolve(strict=True)
+    if not data_root.is_dir():
+        raise ValueError(f"{data_root}: data root must be a directory")
+    errors = []
+    records = _read_manifest(path, errors)
+    cards = records["physical_card"]
+    _validate_identities_and_cards(records["printed_identity"], cards, errors)
+    captures = []
+    for capture_id, (location, row) in records["capture"].items():
+        card_id = row["physical_card_id"]
+        try:
+            if card_id not in cards:
+                raise ValueError(f"unknown physical_card_id {card_id!r}")
+            paths = {
+                side: _image_path(image, data_root) for side, image in row["images"].items()
+            }
+            if len(set(paths.values())) != len(paths):
+                raise ValueError("front and back must use distinct image paths")
+        except (OSError, RuntimeError, ValueError) as exc:
+            errors.append(f"{location}: {exc}")
+            continue
+        captures.append(ManifestCapture(
+            capture_id, card_id, cards[card_id][1]["printed_identity_id"],
+            row["source"], paths, row.get("quarantine_reason"),
+        ))
+    if errors:
+        raise ValueError("\n".join(errors))
+    return captures
+
+
 def validate_dataset(manifest: Path, annotations: Path, data_root: Path) -> ValidationResult:
     """Validate the input files and return IDs eligible for downstream use."""
     errors = []

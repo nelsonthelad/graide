@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 from PIL import Image
 
 from graide.preprocessing import HEIGHT, WIDTH, preprocess_capture
+from graide.preprocessing.__main__ import main
 
 
 def preprocess(tmp_path, front, back, **kwargs):
@@ -100,3 +102,22 @@ def test_exif_orientation_preserves_stored_coordinate_mapping(tmp_path):
     with Image.open(tmp_path / "processed/rectified-front.png") as card:
         assert card.getpixel((WIDTH // 2, 50))[0] > 150
         assert card.getpixel((WIDTH // 2, HEIGHT // 2))[0] < 40
+
+
+def test_batch_reports_review_and_quarantine(tmp_path):
+    data_root = Path(__file__).resolve().parents[1] / "data"
+    assert main([
+        "--manifest", str(data_root / "manifests/synthetic.v1.jsonl"),
+        "--data-root", str(data_root),
+        "--output-dir", str(tmp_path),
+    ]) == 0
+    (run,) = tmp_path.iterdir()
+    summary = json.loads((run / "summary.json").read_text())
+    assert summary["counts"] == {"ready": 0, "review": 3, "quarantined": 1}
+    assert (run / summary["contact_sheet"]).is_file()
+    capture = next(row for row in summary["captures"] if row["status"] == "review")
+    info = json.loads((run / capture["metadata"]).read_text())
+    assert info["capture_id"] == capture["capture_id"]
+    assert info["physical_card_id"]
+    assert info["printed_identity_id"]
+    assert all(side["status"] == "review" for side in info["sides"].values())

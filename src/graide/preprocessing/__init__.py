@@ -120,7 +120,10 @@ def _slab_context(outer, card):
 
 
 def _manual_quad(points, width, height):
-    quad = np.asarray(points, dtype=np.float32)
+    try:
+        quad = np.asarray(points, dtype=np.float32)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ReviewRequired("Manual corners must be four numeric x/y pairs.") from error
     if (
         quad.shape != (4, 2)
         or not np.isfinite(quad).all()
