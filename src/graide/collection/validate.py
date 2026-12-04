@@ -125,11 +125,13 @@ def _grade(obj, field):
     return value
 
 
-def _printed_identity(row):
+def validate_printed_identity(row):
+    """Validate the fields of one v1 printed identity record."""
     _fields(
         row,
         ("schema_version", "record_type", "printed_identity_id", "artwork_group_id", *IDENTITY_FIELDS),
     )
+    _code(row, "printed_identity_id")
     _code(row, "set_code")
     _pattern(row, "card_number", r"[a-z0-9][a-z0-9_/-]*", "a canonical lowercase card number")
     _pattern(row, "language", r"[a-z]{2,3}", "a lowercase language code of two or three letters")
@@ -220,7 +222,7 @@ def _image_size(path, checksum):
 
 def _read_manifest(path, errors):
     validators = {
-        "printed_identity": _printed_identity,
+        "printed_identity": validate_printed_identity,
         "physical_card": _physical_card,
         "capture": _capture,
     }

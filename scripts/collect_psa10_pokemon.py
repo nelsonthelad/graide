@@ -14,7 +14,6 @@ same command after the PSA quota resets to continue an incomplete collection.
 
 import argparse
 import csv
-import http.client
 import io
 import json
 import os
@@ -22,29 +21,35 @@ import re
 import sqlite3
 import sys
 import tempfile
-import time
-from contextlib import closing, contextmanager
+from contextlib import closing
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from PIL import Image
+# The inline-script environment installs Pillow and loads shared code from this checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from graide.collection.psa_support import (  # noqa: E402
+    IMAGE_EXTENSIONS,
+    NON_ENGLISH,
+    CollectionError,
+    PsaClient,
+    QuotaReached,
+    ScanUnavailable,
+    atomic_write,
+    collection_lock,
+    decode_json,
+    fetch,
+    is_https,
+    normalized,
+    psa_reports_missing,
+    scan_extension,
+    scan_urls,
+)
 
 REEF_SEARCH = "https://api.reefapi.com/courtyard/v1/search"
-PSA_CERT = "https://api.psacard.com/publicapi/cert"
 REPO_DATA = Path(__file__).resolve().parents[1] / "data"
 MANIFEST_PATH = Path("manifests") / "psa10_pokemon.csv"
 PAGE_SIZE = 100
 MAX_DISCOVERY_PAGES = 10
-PSA_CALL_LIMIT = 100
-MAX_BODY_BYTES = 25 * 1024 * 1024
-IMAGE_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "AVIF": ".avif"}
 GRADE_TEN = {"10", "GEM MT 10", "GEM MINT 10", "10 GEM MT", "10 GEM MINT"}
-NON_ENGLISH = re.compile(
-    r"\b(?:JAPANESE|CHINESE|KOREAN|FRENCH|GERMAN|ITALIAN|SPANISH|PORTUGUESE|"
-    r"INDONESIAN|THAI|DUTCH|RUSSIAN)\b|\b(?:JP|JPN|CN|CHN|KR|KO|FR|DE|IT|ES|PT|ID|TH|NL|RU)-"
-)
 IDENTITY_FIELDS = {
     "year": "Year",
     "brand": "Brand",
@@ -64,138 +69,11 @@ MANIFEST_FIELDS = (
 )
 
 
-class CollectionError(Exception):
-    """The run cannot continue without a retry or configuration change."""
-
-
-class QuotaReached(CollectionError):
-    """PSA requests must stop for this run."""
-
-
-class ScanUnavailable(Exception):
-    """One or both official scans are missing or unusable."""
-
-
-class Redirects(HTTPRedirectHandler):
-    def __init__(self, allow):
-        self.allow = allow
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not self.allow or not is_https(newurl):
-            return None
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def is_https(url):
-    if not isinstance(url, str):
-        return False
-    try:
-        parsed = urlsplit(url)
-        return (
-            parsed.scheme == "https"
-            and bool(parsed.hostname)
-            and parsed.username is None
-        )
-    except ValueError:
-        return False
-
-
-def normalized(value):
-    return " ".join(str(value or "").upper().replace("É", "E").split())
-
-
 def require_key(name):
     value = os.environ.get(name, "").strip()
     if not value:
         raise CollectionError(f"Set {name} in the environment before collecting cards.")
     return value
-
-
-def fetch(url, *, headers=None, body=None, before_attempt=None, missing=(), timeout=30):
-    if not is_https(url):
-        raise CollectionError("The provider returned an invalid HTTPS URL.")
-    request = Request(
-        url,
-        data=body,
-        headers={"User-Agent": "GrAIde/0.1", **(headers or {})},
-    )
-    opener = build_opener(Redirects(allow=headers is None))
-    for attempt in range(3):
-        if before_attempt is not None:
-            before_attempt()
-        try:
-            with opener.open(request, timeout=timeout) as response:
-                if response.status == 204 and 204 in missing:
-                    return None
-                content = response.read(MAX_BODY_BYTES + 1)
-                if len(content) > MAX_BODY_BYTES:
-                    raise CollectionError(
-                        "The response exceeded the download size limit."
-                    )
-                return content
-        except HTTPError as error:
-            status = error.code
-            error.close()
-            if status in missing:
-                return None
-            if status == 403 and before_attempt is not None:
-                raise CollectionError(
-                    "PSA returned HTTP 403. Ask PSA to confirm Public API access "
-                    "for your account, then rerun to resume."
-                ) from None
-            if status == 429 and before_attempt is not None:
-                raise QuotaReached(
-                    "PSA returned HTTP 429. Resume after its quota resets."
-                ) from None
-            message = f"HTTP {status} from {urlsplit(url).hostname}"
-            if status not in {500, 502, 503, 504}:
-                raise CollectionError(message) from None
-        except (URLError, TimeoutError, http.client.HTTPException):
-            message = f"Network error from {urlsplit(url).hostname}"
-        if attempt < 2:
-            delay = 2**attempt
-            print(f"{message}. Retrying in {delay}s.", file=sys.stderr, flush=True)
-            time.sleep(delay)
-    raise CollectionError(message)
-
-
-def decode_json(content, provider):
-    if content is None:
-        return None
-    try:
-        return json.loads(content)
-    except ValueError:
-        raise CollectionError(f"{provider} returned invalid JSON.") from None
-
-
-class PsaClient:
-    def __init__(self, token):
-        self.headers = {
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-        }
-        self.calls = 0
-        self.next_call = 0.0
-
-    def before_attempt(self, method, cert_number):
-        if self.calls >= PSA_CALL_LIMIT:
-            raise QuotaReached(f"Reached the {PSA_CALL_LIMIT}-call limit for this run.")
-        time.sleep(max(0, self.next_call - time.monotonic()))
-        self.calls += 1
-        self.next_call = time.monotonic() + 1
-        print(
-            f"PSA request {self.calls}/{PSA_CALL_LIMIT}  {method} for cert {cert_number}",
-            flush=True,
-        )
-
-    def lookup(self, method, cert_number):
-        content = fetch(
-            f"{PSA_CERT}/{method}/{cert_number}",
-            headers=self.headers,
-            before_attempt=lambda: self.before_attempt(method, cert_number),
-            missing=(204, 404),
-        )
-        return decode_json(content, "PSA")
 
 
 def discover(page):
@@ -252,20 +130,6 @@ def discover(page):
     return candidates, data["has_more"]
 
 
-def psa_reports_missing(payload):
-    if payload is None:
-        return True
-    if isinstance(payload, dict):
-        message = normalized(payload.get("ServerMessage")).rstrip(".")
-        return message in {
-            "NO DATA FOUND",
-            "INVALID CERTNO",
-            "NO IMAGES FOUND",
-            "NO IMAGE FOUND",
-        }
-    return False
-
-
 def verify_card(payload, cert):
     if psa_reports_missing(payload):
         return None
@@ -291,58 +155,6 @@ def verify_card(payload, cert):
     ):
         return None
     return {field: card.get(key) for field, key in IDENTITY_FIELDS.items()}
-
-
-def scan_urls(payload):
-    if psa_reports_missing(payload):
-        raise ScanUnavailable("PSA has no scans")
-    if not isinstance(payload, list):
-        raise CollectionError("PSA returned an unexpected image response.")
-    urls = {}
-    for image in payload:
-        if (
-            not isinstance(image, dict)
-            or type(image.get("IsFrontImage")) is not bool
-            or "ImageURL" not in image
-        ):
-            raise CollectionError("PSA returned an unexpected image record.")
-        url = image["ImageURL"]
-        if is_https(url):
-            side = "front" if image["IsFrontImage"] else "back"
-            urls.setdefault(side, url)
-    if len(urls) != 2 or urls["front"] == urls["back"]:
-        raise ScanUnavailable("PSA did not return two distinct scan URLs")
-    return urls
-
-
-def scan_extension(content):
-    if not content:
-        raise ScanUnavailable("a PSA scan was unavailable")
-    try:
-        with Image.open(io.BytesIO(content)) as image:
-            extension = IMAGE_EXTENSIONS.get(image.format)
-            if extension is None:
-                raise ScanUnavailable(
-                    "an official scan has an unsupported image format"
-                )
-            image.verify()
-        with Image.open(io.BytesIO(content)) as image:
-            image.load()
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
-        raise ScanUnavailable("an official scan did not decode") from None
-    return extension
-
-
-def atomic_write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(dir=path.parent)
-    temp_path = Path(name)
-    try:
-        with os.fdopen(descriptor, "wb") as temporary:
-            temporary.write(content)
-        temp_path.replace(path)
-    finally:
-        temp_path.unlink(missing_ok=True)
 
 
 def collect_pair(client, cert, data_dir, folder):
@@ -384,32 +196,6 @@ def collect_pair(client, cert, data_dir, folder):
     for side, (path, _) in pending.items():
         paths[side] = path.relative_to(data_dir).as_posix()
     return paths
-
-
-@contextmanager
-def collection_lock(path):
-    # The OS releases this lock even if the process is interrupted.
-    with path.open("a+b") as lock:
-        if os.name == "nt":
-            import msvcrt
-
-            lock.seek(0)
-            try:
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError:
-                raise CollectionError(
-                    "Another collector is using this data directory."
-                ) from None
-        else:
-            import fcntl
-
-            try:
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise CollectionError(
-                    "Another collector is using this data directory."
-                ) from None
-        yield
 
 
 def initialize_checkpoint(db):

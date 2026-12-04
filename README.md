@@ -83,7 +83,7 @@ for the checkpoint argument, connectivity checks, and rehearsal steps.
 
 ## Collect data
 
-Every source writes one row per card to `data/manifests/cards.csv`
+The CSV collectors write one row per image pair to `data/manifests/cards.csv`
 (`graide.collection.manifest`), with paths relative to `data/`. `grade` holds
 only grades PSA assigned; team estimates for raw cards go in `human_grade`.
 
@@ -110,6 +110,8 @@ drive.
 
 The [v1 manifest and annotation schema](docs/design/card-data-schema.md) defines
 the JSONL exchange format and includes synthetic examples and validation commands.
+Use the [PSA pilot runbook](docs/design/psa-pilot.md) to collect or import
+official scan pairs directly into the v1 manifest.
 
 ## Planned scope
 
