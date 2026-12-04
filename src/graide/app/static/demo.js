@@ -318,6 +318,7 @@ form.addEventListener("submit", async (event) => {
   if (uploading || !currentScan) return;
   const body = new FormData();
   body.set("attempt", currentScan.attempt);
+  body.set("source", form.elements.source.value);
   let valid = true;
   for (const [side, control] of sideControls) {
     const { file } = control;

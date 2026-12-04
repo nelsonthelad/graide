@@ -16,7 +16,9 @@ from graide.app import create_app
 
 def image_bytes(format="JPEG"):
     buffer = BytesIO()
-    Image.new("RGB", (32, 40), (10, 90, 190)).save(buffer, format)
+    photo = Image.new("RGB", (240, 300), (15, 15, 15))
+    photo.paste((40, 130, 230), (40, 38, 200, 262))
+    photo.save(buffer, format)
     return buffer.getvalue()
 
 
@@ -44,8 +46,8 @@ def start_scan(client):
     return scan
 
 
-def upload(client, scan, front=None, back=None, attempt=0):
-    data = {"attempt": str(attempt)}
+def upload(client, scan, front=None, back=None, attempt=0, source="phone_raw"):
+    data = {"attempt": str(attempt), "source": source}
     for side, image in {"front": front, "back": back}.items():
         if image is not None:
             data[side] = (BytesIO(image), "photo.txt", "text/plain")
@@ -188,7 +190,8 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
     checkpoint.write_bytes(b"checkpoint fixture")
     front, back = image_bytes(), image_bytes("PNG")
 
-    def preprocess(*, capture_id, image_paths, output_dir):
+    def preprocess(*, capture_id, image_paths, output_dir, source):
+        assert source == "phone_raw"
         assert output_dir == outputs / capture_id
         assert image_paths["front"].read_bytes() == front
         if image_paths["back"].suffix != ".png":
@@ -258,3 +261,25 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
         "Back centering",
     ]
     assert phone.get(result["annotations"][1]["url"]).data == back
+
+
+def test_preprocessing_requests_retake_before_checkpoint_check(demo):
+    app, originals, outputs, checkpoint = demo
+    client = app.test_client()
+    scan = start_scan(client)
+    blank = BytesIO()
+    Image.new("RGB", (240, 300), "gray").save(blank, "PNG")
+    front, back = image_bytes(), blank.getvalue()
+    assert not checkpoint.exists()
+
+    assert upload(client, scan, front, back, source="invalid").status_code == 422
+    assert upload(client, scan, front, back).status_code == 202
+    state = finished(client, scan)
+    assert state["stage"] == "failed"
+    assert set(state["side_errors"]) == {"back"}
+    assert "retake" in state["side_errors"]["back"]
+    capture_id = state["capture_id"]
+    assert (originals / capture_id / "back.png").read_bytes() == back
+    assert (outputs / capture_id / "rectified-front.png").is_file()
+    assert upload(client, scan, front, image_bytes(), attempt=state["attempt"]).status_code == 202
+    assert "model weights not found" in finished(client, scan)["error_title"]

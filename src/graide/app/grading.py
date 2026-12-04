@@ -3,6 +3,7 @@ from importlib import import_module
 from math import isclose, isfinite
 from pathlib import Path
 
+from .. import preprocessing
 from .capture import SIDES, Capture
 
 GRADE_CLASSES = ("6_or_below", "7", "8", "9", "10")
@@ -53,21 +54,13 @@ def grade_capture(
     output_root: Path,
     set_stage: Callable[[str], None],
 ) -> dict:
-    if checkpoint is None or not checkpoint.is_file():
-        raise GradingError(
-            "Start GrAIde with --checkpoint and the path to a saved paired model.",
-            title="Grading unavailable: model weights not found",
-        )
-
-    preprocess = _shared_function(
-        "graide.preprocessing",
-        "preprocess_capture",
-        "Card preprocessing is unavailable. Install the shared GrAIde preprocessing pipeline.",
-    )
     output_dir = (output_root / capture.id).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    prepared = preprocess(
-        capture_id=capture.id, image_paths=capture.images, output_dir=output_dir
+    prepared = preprocessing.preprocess_capture(
+        capture_id=capture.id,
+        image_paths=capture.images,
+        output_dir=output_dir,
+        source=capture.source,
     )
     if side_errors := prepared.get("side_errors"):
         raise GradingError(
@@ -77,6 +70,12 @@ def grade_capture(
         side: _output_path(prepared["rectified_paths"][side], output_dir)
         for side in SIDES
     }
+
+    if checkpoint is None or not checkpoint.is_file():
+        raise GradingError(
+            "Start GrAIde with --checkpoint and the path to a saved paired model.",
+            title="Grading unavailable: model weights not found",
+        )
 
     set_stage("grading")
     load_model = _shared_function(

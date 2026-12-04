@@ -302,6 +302,10 @@ def create_app(
                     "message": "This scan has changed. Check its current status."
                 }, 409
 
+        source = request.form.get("source", "phone_raw")
+        if source not in {"phone_raw", "phone_slab"}:
+            return {"message": "Choose whether the card is raw or in a PSA slab."}, 422
+
         photos, errors = {}, {}
         for side in SIDES:
             try:
@@ -320,7 +324,7 @@ def create_app(
             scan.stage = "saving"
 
         try:
-            capture = save_capture(capture_root, photos)
+            capture = save_capture(capture_root, photos, source=source)
         except OSError:
             app.logger.exception("Could not save capture for scan %s", scan_id)
             with lock:

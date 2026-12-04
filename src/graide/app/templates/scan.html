@@ -59,6 +59,13 @@
           <p>Keep all four corners visible. Use a plain dark background and even light.</p>
           <p class="secondary-text">JPEG or PNG up to 12 MiB and 25 megapixels per side.</p>
         </div>
+        <label>
+          Card type
+          <select name="source">
+            <option value="phone_raw">Raw card</option>
+            <option value="phone_slab">PSA slab</option>
+          </select>
+        </label>
         <div class="photo-grid">
         {% for side in sides %}
           <fieldset data-side="{{ side }}"{% if is_phone %} data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}"{% endif %}>

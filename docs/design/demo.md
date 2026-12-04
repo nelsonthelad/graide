@@ -58,18 +58,20 @@ address.
 
 The demo saves the original pair under
 `data/raw/phone_photos/<capture_id>/`. Its local sidecar records the capture
-ID, receipt time, provenance, and each side's path relative to the photo root
-and SHA-256 digest. Use the [manifest schema](https://github.com/nelsonthelad/graide/issues/2)
-when it lands. Imported captures may have unknown physical and printed card
-identity and no known PSA grade.
+ID, receipt time, provenance, card type, and each side's path relative to the
+photo root and SHA-256 digest. Use the [manifest schema](card-data-schema.md)
+for dataset exports. Imported captures may have unknown physical and printed
+card identity and no known PSA grade.
 
 The [grading adapter](../../src/graide/app/grading.py) expects these shared entry
 points. Adapt the calls in that module when the upstream interfaces land.
 
-- `graide.preprocessing.preprocess_capture(capture_id=..., image_paths=..., output_dir=...)`
-  receives a path for each of `front` and `back`. It returns
-  `rectified_paths` keyed by side, or `side_errors` keyed by side with retake
-  guidance. Put outputs within the supplied directory under `data/interim/demo/`.
+- `graide.preprocessing.preprocess_capture` receives the capture ID, output
+  directory, a path for each side, and the selected raw-card or slab source.
+  It returns `rectified_paths` keyed by side or `side_errors` with retake
+  guidance. The app preprocesses before checking for model weights, so a
+  checkpoint is only needed after both sides pass. See the
+  [preprocessing runbook](card-preprocessing.md) for outputs and limitations.
 - `graide.models.load_paired_model(checkpoint, device="cpu")` returns a callable
   that accepts the rectified front and back paths in that order. It returns
   `probabilities` keyed by `6_or_below`, `7`, `8`, `9`, and `10`.

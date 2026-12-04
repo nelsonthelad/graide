@@ -27,6 +27,7 @@ class Photo:
 class Capture:
     id: str
     images: dict[str, Path]
+    source: str = "phone_raw"
 
 
 def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> Photo:
@@ -57,7 +58,9 @@ def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> 
         ) from None
 
 
-def save_capture(root: Path, photos: dict[str, Photo]) -> Capture:
+def save_capture(
+    root: Path, photos: dict[str, Photo], *, source: str = "phone_raw"
+) -> Capture:
     capture_id = uuid4().hex
     capture_dir = root / capture_id
     images = {side: capture_dir / f"{side}{photos[side].extension}" for side in SIDES}
@@ -65,6 +68,7 @@ def save_capture(root: Path, photos: dict[str, Photo]) -> Capture:
         "schema_version": 1,
         "capture_id": capture_id,
         "source": "demo_upload",
+        "card_source": source,
         "received_at": datetime.now(UTC).isoformat(),
         "images": [
             {
@@ -84,4 +88,4 @@ def save_capture(root: Path, photos: dict[str, Photo]) -> Capture:
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
         )
         staged_dir.rename(capture_dir)
-    return Capture(capture_id, images)
+    return Capture(capture_id, images, source)
