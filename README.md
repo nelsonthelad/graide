@@ -229,6 +229,9 @@ document their storage location and retrieval process when those exist.
 
 ## Evaluation plan
 
+See the [evaluation runbook](docs/design/evaluation.md) for freezing the
+dataset splits and running the training-derived majority baseline.
+
 - Report exact class accuracy, accuracy within one grade, mean absolute error,
   and a confusion matrix on held-out PSA scans. Document how the grouped
   “6 or below” class is handled for distance-based metrics.
