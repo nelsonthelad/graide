@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import io
 import json
 import re
 import sys
@@ -36,6 +37,14 @@ class ValidationResult:
     quarantined_capture_ids: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class ValidatedManifest:
+    sha256: str
+    printed_identities: dict[str, dict]
+    physical_cards: dict[str, dict]
+    captures: dict[str, dict]
+
+
 def _unique_object(pairs):
     obj = {}
     for key, value in pairs:
@@ -49,9 +58,10 @@ def _reject_constant(value):
     raise ValueError(f"invalid JSON constant {value}")
 
 
-def _records(path, errors):
+def _records(path, errors, *, contents=None):
     try:
-        with path.open(encoding="utf-8") as f:
+        stream = path.open(encoding="utf-8") if contents is None else io.StringIO(contents, newline=None)
+        with stream as f:
             for number, line in enumerate(f, 1):
                 if not line.strip():
                     continue
@@ -220,14 +230,14 @@ def _image_size(path, checksum):
     return size
 
 
-def _read_manifest(path, errors):
+def _read_manifest(path, errors, *, contents=None):
     validators = {
         "printed_identity": validate_printed_identity,
         "physical_card": _physical_card,
         "capture": _capture,
     }
     records = {kind: {} for kind in validators}
-    for location, row in _records(path, errors):
+    for location, row in _records(path, errors, contents=contents):
         try:
             if "record_type" not in row:
                 raise ValueError("missing fields: record_type")
@@ -340,7 +350,7 @@ def _annotation(row, captures, sizes):
     _fields(row, (*required, "side", "coordinate_system"))
     side = _choice(row, "side", SIDES)
     _choice(row, "coordinate_system", {"image_px"})
-    if side not in captures[capture][1]["images"]:
+    if side not in captures[capture]["images"]:
         raise ValueError(f"capture {capture!r} has no {side} image")
     size = sizes.get((capture, side))
     if kind == "centering":
@@ -415,22 +425,50 @@ def read_capture_manifest(path: Path, data_root: Path) -> list[ManifestCapture]:
     return captures
 
 
-def validate_dataset(manifest: Path, annotations: Path, data_root: Path) -> ValidationResult:
-    """Validate the input files and return IDs eligible for downstream use."""
-    errors = []
+def _check_manifest(path, data_root, errors):
     try:
         data_root = data_root.resolve()
     except (OSError, RuntimeError) as exc:
-        return ValidationResult((f"{data_root}: {exc}",), (), ())
+        errors.append(f"{data_root}: {exc}")
+        return None, {}
     if not data_root.is_dir():
         errors.append(f"{data_root}: data root must be a directory")
-    records = _read_manifest(manifest, errors)
+    try:
+        raw = path.read_bytes()
+        contents = raw.decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        errors.append(f"{path}: {exc}")
+        return None, {}
+    records = _read_manifest(path, errors, contents=contents)
     captures = records["capture"]
     cards = records["physical_card"]
     _validate_identities_and_cards(records["printed_identity"], cards, errors)
     sizes = _validate_images(captures, cards, data_root, errors)
+    manifest = ValidatedManifest(
+        sha256=hashlib.sha256(raw).hexdigest(),
+        printed_identities={key: row for key, (_, row) in records["printed_identity"].items()},
+        physical_cards={key: row for key, (_, row) in cards.items()},
+        captures={key: row for key, (_, row) in captures.items()},
+    )
+    return manifest, sizes
+
+
+def load_validated_manifest(path: Path, data_root: Path) -> ValidatedManifest:
+    """Load a v1 manifest and bind its validated rows to the input byte fingerprint."""
+    errors = []
+    manifest, _ = _check_manifest(path, data_root, errors)
+    if manifest is None or errors:
+        raise ValueError("Manifest validation failed:\n" + "\n".join(errors))
+    return manifest
+
+
+def validate_dataset(manifest: Path, annotations: Path, data_root: Path) -> ValidationResult:
+    """Validate the input files and return IDs eligible for downstream use."""
+    errors = []
+    snapshot, sizes = _check_manifest(manifest, data_root, errors)
+    captures = snapshot.captures if snapshot is not None else {}
     _validate_annotations(annotations, captures, sizes, errors)
-    quarantined = tuple(sorted(key for key, (_, row) in captures.items() if row["status"] == "quarantined"))
+    quarantined = tuple(sorted(key for key, row in captures.items() if row["status"] == "quarantined"))
     usable = () if errors else tuple(sorted(captures.keys() - set(quarantined)))
     return ValidationResult(tuple(errors), usable, quarantined)
 
