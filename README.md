@@ -19,7 +19,7 @@ The project is based on the
 GrAIde is installable as a Python package. The smoke tests exercise the package
 and its dependencies with synthetic inputs. The demo can pair a phone with a
 laptop and accept front and back photos. Grading requires the shared
-preprocessing and paired model. Empty folders contain `.gitkeep` files to
+preprocessing and a trained checkpoint. Empty folders contain `.gitkeep` files to
 preserve the structure in Git.
 
 ## Setup and contributor commands
@@ -231,6 +231,8 @@ document their storage location and retrieval process when those exist.
 
 See the [evaluation runbook](docs/design/evaluation.md) for freezing the
 dataset splits and running the training-derived majority baseline.
+See the [paired ResNet-18 runbook](docs/design/resnet18.md) for training and
+comparing the neural baseline.
 
 - Report exact class accuracy, accuracy within one grade, mean absolute error,
   and a confusion matrix on held-out PSA scans. Document how the grouped

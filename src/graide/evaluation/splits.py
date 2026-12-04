@@ -1,15 +1,33 @@
 """Freeze leakage-safe assignments for a validated card manifest."""
 
+import hashlib
+import json
 from collections import Counter, defaultdict
+from pathlib import Path
 from random import Random
 
 from ..collection.validate import SCHEMA_VERSION, ValidatedManifest
 from ..config import GRADE_CLASSES
+from .artifacts import json_bytes
 
 SPLIT_VERSION = 1
 TARGET_RATIOS = {"train": 0.70, "val": 0.15, "test": 0.15}
 PARTITIONS = (*TARGET_RATIOS, "phone_eval", "excluded")
 COHORTS = (*TARGET_RATIOS, "phone", "phone_matched_scan")
+
+
+def load_frozen_split(path: Path, manifest: ValidatedManifest) -> tuple[dict, str]:
+    """Bind the canonical frozen assignments to this validated manifest."""
+    raw = path.read_bytes()
+    split = json.loads(raw)
+    if not isinstance(split, dict) or split.get("schema_version") != SPLIT_VERSION:
+        raise ValueError("Unsupported split artifact version")
+    if split.get("manifest_sha256") != manifest.sha256:
+        raise ValueError("Split manifest fingerprint does not match the input manifest")
+    expected = build_split(manifest, split.get("seed"))
+    if raw != json_bytes(expected):
+        raise ValueError("Split differs from the frozen assignments for this manifest and seed")
+    return expected, hashlib.sha256(raw).hexdigest()
 
 
 def _groups(manifest):

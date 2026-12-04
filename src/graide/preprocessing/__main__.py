@@ -1,6 +1,7 @@
 """Preprocess v1 manifest captures and make a contact sheet for review."""
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter, defaultdict, deque
@@ -84,6 +85,8 @@ def main(argv=None):
         parser.error("--review-limit must be nonnegative")
 
     try:
+        with args.manifest.open("rb") as manifest:
+            manifest_sha256 = hashlib.file_digest(manifest, "sha256").hexdigest()
         captures = read_capture_manifest(args.manifest, args.data_root)
         overrides = _read_overrides(args.overrides, captures)
         args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -120,7 +123,12 @@ def main(argv=None):
             rows.append(row)
 
         contact_sheet = _write_contact_sheet(output, groups, args.review_limit)
-        summary = {"counts": dict(counts), "captures": rows, "contact_sheet": contact_sheet}
+        summary = {
+            "manifest_sha256": manifest_sha256,
+            "counts": dict(counts),
+            "captures": rows,
+            "contact_sheet": contact_sheet,
+        }
         (output / "summary.json").write_text(
             json.dumps(summary, indent=2) + "\n", encoding="utf-8"
         )

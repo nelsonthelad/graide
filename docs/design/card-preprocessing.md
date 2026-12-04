@@ -20,6 +20,10 @@ come only from pairs marked `ready` and use the rectified paths in their
 metadata. Quarantined captures are counted and skipped. For a `review` pair,
 the side metadata explains which image needs attention.
 
+The run summary records the source manifest SHA-256. Ready side metadata
+records the hashes of the original and rectified images for training input
+verification.
+
 ## Geometry and review
 
 Submit upright cards with four visible corners, a plain contrasting

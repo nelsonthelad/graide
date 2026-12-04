@@ -1,5 +1,6 @@
 """Card isolation and perspective correction for paired captures."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -156,11 +157,14 @@ def _crop_boxes():
 
 def _read_image(path):
     try:
-        with Image.open(path) as image:
-            orientation = image.getexif().get(274, 1)
-            raw = np.asarray(image.convert("RGB"))
-            upright = raw if orientation == 1 else np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
-            return raw, upright, orientation
+        with Path(path).open("rb") as source:
+            source_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
+            source.seek(0)
+            with Image.open(source) as image:
+                orientation = image.getexif().get(274, 1)
+                raw = np.asarray(image.convert("RGB"))
+                upright = raw if orientation == 1 else np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
+                return raw, upright, orientation, source_sha256
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise ReviewRequired("The image could not be read. Choose another image.") from error
 
@@ -190,7 +194,7 @@ def _stored_coordinates(quad, width, height, upright, orientation):
 
 
 def _process_side(path, output_dir, side, source, override):
-    image, upright, orientation = _read_image(path)
+    image, upright, orientation, source_sha256 = _read_image(path)
     height, width = image.shape[:2]
     if override is None:
         polygon = _detect(upright, slab=source in SLAB_SOURCES)
@@ -203,6 +207,8 @@ def _process_side(path, output_dir, side, source, override):
     card = cv2.warpPerspective(image, transform, (WIDTH, HEIGHT), flags=cv2.INTER_LINEAR)
     path = f"rectified-{side}.png"
     Image.fromarray(card).save(output_dir / path)
+    with (output_dir / path).open("rb") as rectified:
+        rectified_sha256 = hashlib.file_digest(rectified, "sha256").hexdigest()
     crops = {}
     for name, (x1, y1, x2, y2) in _crop_boxes().items():
         crop_path = f"{side}-{name}.png"
@@ -216,6 +222,8 @@ def _process_side(path, output_dir, side, source, override):
         "source_to_rectified": transform.tolist(),
         "rectified_to_source": inverse.tolist(),
         "rectified_path": path,
+        "source_sha256": source_sha256,
+        "rectified_sha256": rectified_sha256,
         "crops": crops,
     }
 
