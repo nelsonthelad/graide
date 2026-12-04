@@ -108,6 +108,9 @@ Copy `.env.example` to `.env` for the keys. eBay photos are saved under
 `data/raw/ebay_slabs/`, which Git ignores; share the folder through the team
 drive.
 
+The [v1 manifest and annotation schema](docs/design/card-data-schema.md) defines
+the JSONL exchange format and includes synthetic examples and validation commands.
+
 ## Planned scope
 
 - Predict probabilities for five classes: **6 or below, 7, 8, 9, and 10**.
@@ -213,9 +216,9 @@ Additional evaluation data is planned as follows:
 | Human assessment study | 3 participants, 30 cards | Compare grade and criterion assessments |
 
 Keep original images in `data/raw/` and derived images in `data/interim/` or
-`data/processed/`. Future manifests should connect each card's identity, image
-pair, capture source, known grade where available, and split assignment.
-Human estimates for raw cards must be distinguished from known PSA grades.
+`data/processed/`. The v1 manifest connects printed identities, physical cards,
+captures, paired images, and known PSA grades. The annotation file holds
+independent human ratings. Save future split assignments in `data/splits/`.
 
 The `.gitignore` excludes image datasets, saved models, and generated results
 from routine commits. Manifests, annotations, split definitions, notebooks, and
