@@ -12,6 +12,8 @@ from urllib.error import HTTPError
 
 from PIL import Image
 
+from graide.collection import psa_support
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "collect_psa10_pokemon.py"
 SPEC = importlib.util.spec_from_file_location("collect_psa10_pokemon", SCRIPT)
 collector = importlib.util.module_from_spec(SPEC)
@@ -40,7 +42,7 @@ class CollectorTests(unittest.TestCase):
                 os.environ, {"PSA_API_TOKEN": "psa-test", "REEF_API_KEY": "reef-test"}
             )
         )
-        self.enterContext(patch.object(collector.time, "sleep"))
+        self.enterContext(patch.object(psa_support.time, "sleep"))
         self.log = io.StringIO()
         self.enterContext(redirect_stdout(self.log))
         self.enterContext(redirect_stderr(self.log))
@@ -51,7 +53,7 @@ class CollectorTests(unittest.TestCase):
         self.bad_scans = set()
         self.opener = Mock(open=self.respond)
         self.enterContext(
-            patch.object(collector, "build_opener", return_value=self.opener)
+            patch.object(psa_support, "build_opener", return_value=self.opener)
         )
 
         front = io.BytesIO()
@@ -81,7 +83,7 @@ class CollectorTests(unittest.TestCase):
                     "has_more": page + 1 in self.pages,
                 },
             }
-        elif url.startswith(collector.PSA_CERT + "/"):
+        elif url.startswith(psa_support.PSA_CERT + "/"):
             self.assertEqual(auth, "Bearer psa-test")
             self.assertIsNone(reef)
             method, cert = url.split("/")[-2:]
