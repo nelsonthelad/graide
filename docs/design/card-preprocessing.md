@@ -30,11 +30,27 @@ in frame so its outline can help distinguish the card from the label. Glare,
 low contrast, tight framing, and more than one plausible outline can require
 a retake or manual review.
 
+For the illuminated camera rig, keep the entire light ring and both finger
+cutouts in view. Preprocessing uses the rim to narrow the search to where
+the card sits, then fits four lines to the visible card edges. The rim is
+never used as the card boundary once the rig is recognized. If the edge
+fits disagree or a side is obscured, the capture needs review. For accepted
+tray photos, the crop moves each edge slightly outward based on the spread of
+the nearby edge samples. This protects the border against small fitting errors.
+
+Each ready side also includes a padded `review-<side>.png` and an annotated
+`review-<side>-outline.png`. Cyan marks the estimated physical edge and
+orange marks the crop boundary. Use the plain review image to inspect pixels
+under the lines. The review images are separate from the grading inputs.
+
 Rectified images are 630 by 880 pixels, matching the nominal 63 by 88 mm
-card ratio. Metadata stores the four source points in rectified
-top-left, top-right, bottom-right, bottom-left correspondence and two 3 by 3
-perspective transforms. Source coordinates refer to the stored raster
-before EXIF rotation. Crop boxes use rectified pixel coordinates as
+card ratio. Metadata stores `source_polygon` for the rectified crop,
+`estimated_card_polygon` for the detected physical edge, and
+`card_polygon_rectified` for the same estimate in the rectified raster.
+Use the estimated physical edge when measuring borders. The stored
+perspective transforms let you map between the source, crop, and padded review
+images. Source coordinates refer to the stored raster before EXIF rotation.
+Crop boxes use rectified pixel coordinates as
 `[x, y, width, height]` with exclusive right and bottom boundaries.
 The corner patches and edge strips use the outer 15 percent on each axis.
 

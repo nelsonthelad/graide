@@ -7,15 +7,20 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from .tray import find_tray_card
+
 SIDES = ("front", "back")
 SLAB_SOURCES = {"psa_scan", "ebay", "phone_slab"}
-VERSION = 1
+VERSION = 3
 WIDTH, HEIGHT = 630, 880
 CROP_FRACTION = 0.15
+REVIEW_MARGIN = 24
 DETECTION_SIZE = 1200
 ASPECT_TOLERANCE = 0.12
 MIN_AREA_FRACTION = 0.035
 MIN_SHORT_SIDE = 80
+MIN_OUTLINE_SUPPORT = 0.55
+NESTED_SCORE_MARGIN = 0.10
 MIN_SLAB_LENGTH_RATIO = 1.34
 MIN_SLAB_WIDTH_FRACTION = 0.68
 MIN_SLAB_END_OFFSET = 0.09
@@ -52,15 +57,47 @@ def _same_boundary(a, b):
     return union > 0 and intersection / union > 0.87
 
 
+def _edge_support(quad, edge_distance):
+    fractions = []
+    steps = np.linspace(0.08, 0.92, num=50)[:, None]
+    for start, end in zip(quad, np.roll(quad, -1, axis=0), strict=True):
+        x, y = np.rint(start + steps * (end - start)).astype(int).T
+        fractions.append(np.mean(edge_distance[y, x] <= 4))
+    return min(fractions)
+
+
+def _choose_outline(candidates):
+    if not candidates:
+        return None
+    outer, outer_score = candidates[0]
+    for inner, score in candidates[1:]:
+        if not _contains(outer, inner) or score > outer_score + NESTED_SCORE_MARGIN:
+            return None
+    return outer
+
+
 def _detect(image, *, slab):
     height, width = image.shape[:2]
     scale = min(1.0, DETECTION_SIZE / max(height, width))
     if scale < 1:
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     h, w = image.shape[:2]
+    scale_to_source = np.array([w / width, h / height], dtype=np.float32)
+    if not slab:
+        tray_found, tray_outlines = find_tray_card(image, _order_quad)
+        if tray_found:
+            if tray_outlines is None:
+                raise ReviewRequired(
+                    "The tray is visible, but the card edges are unclear. "
+                    "Seat the card flat, reduce glare, and retake."
+                )
+            measured, protected = tray_outlines
+            return measured / scale_to_source, protected / scale_to_source
+
     edges = cv2.Canny(cv2.GaussianBlur(image, (5, 5), 0), 35, 105)
-    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    contours, _ = cv2.findContours(closed, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    edge_distance = cv2.distanceTransform(cv2.bitwise_not(edges), cv2.DIST_L2, 3)
     outlines = []
     for contour in sorted(contours, key=cv2.contourArea, reverse=True):
         if cv2.contourArea(contour) < MIN_AREA_FRACTION * h * w:
@@ -77,7 +114,8 @@ def _detect(image, *, slab):
     candidates = []
     for quad in outlines:
         short, long = _dimensions(quad)
-        if short < MIN_SHORT_SIDE * scale or abs(short / long - WIDTH / HEIGHT) > ASPECT_TOLERANCE:
+        aspect_error = abs(short / long - WIDTH / HEIGHT)
+        if short < MIN_SHORT_SIDE * scale or aspect_error > ASPECT_TOLERANCE:
             continue
         if (quad.min(axis=0) <= 2).any() or (quad.max(axis=0) >= (w - 3, h - 3)).any():
             continue
@@ -86,16 +124,17 @@ def _detect(image, *, slab):
             continue
         if not slab and has_slab_context:
             raise ReviewRequired("This looks like a slab. Select PSA slab and submit the pair again.")
-        # Prefer the outside edge of the card to a nearby rectangular artwork frame.
-        if any(_contains(existing, quad) for existing in candidates):
-            continue
-        candidates.append(quad)
+        support = _edge_support(quad, edge_distance)
+        if support >= MIN_OUTLINE_SUPPORT:
+            candidates.append((quad, support - 2 * aspect_error))
 
-    if len(candidates) != 1:
+    selected = _choose_outline(candidates)
+    if selected is None:
         if slab:
             raise ReviewRequired("Keep the full slab and all four card corners visible. Reduce glare and retake.")
         raise ReviewRequired("Show one full card against a plain, contrasting background. Reduce glare and retake.")
-    return candidates[0] / np.array([w / width, h / height], dtype=np.float32)
+    quad = selected / scale_to_source
+    return quad, quad
 
 
 def _slab_context(outer, card):
@@ -189,14 +228,35 @@ def _stored_coordinates(quad, width, height, upright, orientation):
     return cv2.perspectiveTransform(quad[None], to_stored)[0]
 
 
+def _save_review(image, output_dir, side, transform, measured, crop):
+    shift = np.eye(3)
+    shift[:2, 2] = REVIEW_MARGIN
+    source_to_review = shift @ transform
+    review_size = (WIDTH + 2 * REVIEW_MARGIN, HEIGHT + 2 * REVIEW_MARGIN)
+    preview = cv2.warpPerspective(image, source_to_review, review_size)
+    image_name = f"review-{side}.png"
+    overlay_name = f"review-{side}-outline.png"
+    Image.fromarray(preview).save(output_dir / image_name)
+    for polygon, color in ((crop, (240, 152, 42)), (measured, (60, 225, 255))):
+        points = cv2.perspectiveTransform(polygon[None], source_to_review)
+        cv2.polylines(preview, [np.rint(points[0]).astype(np.int32)], True, color, 1)
+    Image.fromarray(preview).save(output_dir / overlay_name)
+    return {
+        "image_path": image_name,
+        "overlay_path": overlay_name,
+        "source_to_review": source_to_review.tolist(),
+    }
+
+
 def _process_side(path, output_dir, side, source, override):
     image, upright, orientation = _read_image(path)
     height, width = image.shape[:2]
     if override is None:
-        polygon = _detect(upright, slab=source in SLAB_SOURCES)
-        quad = _stored_coordinates(polygon, width, height, upright, orientation)
+        polygon, crop = _detect(upright, slab=source in SLAB_SOURCES)
+        measured = _stored_coordinates(polygon, width, height, upright, orientation)
+        quad = _stored_coordinates(crop, width, height, upright, orientation)
     else:
-        quad = _manual_quad(override, width, height)
+        measured = quad = _manual_quad(override, width, height)
     destination = _raster_corners(WIDTH, HEIGHT)
     transform = cv2.getPerspectiveTransform(quad, destination)
     inverse = np.linalg.inv(transform)
@@ -213,9 +273,12 @@ def _process_side(path, output_dir, side, source, override):
         "boundary_method": "detected" if override is None else "manual",
         "source_size": [width, height],
         "source_polygon": quad.tolist(),
+        "estimated_card_polygon": measured.tolist(),
+        "card_polygon_rectified": cv2.perspectiveTransform(measured[None], transform)[0].tolist(),
         "source_to_rectified": transform.tolist(),
         "rectified_to_source": inverse.tolist(),
         "rectified_path": path,
+        "review": _save_review(image, output_dir, side, transform, measured, quad),
         "crops": crops,
     }
 
@@ -256,10 +319,13 @@ def preprocess_capture(
         "configuration": {
             "rectified_size": [WIDTH, HEIGHT],
             "crop_fraction": CROP_FRACTION,
+            "review_margin": REVIEW_MARGIN,
             "detection_size": DETECTION_SIZE,
             "aspect_tolerance": ASPECT_TOLERANCE,
             "min_area_fraction": MIN_AREA_FRACTION,
             "min_short_side": MIN_SHORT_SIDE,
+            "min_outline_support": MIN_OUTLINE_SUPPORT,
+            "nested_score_margin": NESTED_SCORE_MARGIN,
             "min_slab_length_ratio": MIN_SLAB_LENGTH_RATIO,
             "min_slab_width_fraction": MIN_SLAB_WIDTH_FRACTION,
             "min_slab_end_offset": MIN_SLAB_END_OFFSET,
