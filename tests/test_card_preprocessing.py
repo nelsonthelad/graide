@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from graide.preprocessing import HEIGHT, WIDTH, preprocess_capture
+from graide.preprocessing import HEIGHT, REVIEW_MARGIN, WIDTH, preprocess_capture
 from graide.preprocessing.__main__ import main
 
 
@@ -51,6 +51,13 @@ def test_perspective_and_crop_coordinates(tmp_path):
             with Image.open(tmp_path / "processed" / crop["path"]) as saved_crop:
                 np.testing.assert_array_equal(saved_crop, card.crop((x, y, x + w, y + h)))
     assert len(front["crops"]) == 8
+    review = front["review"]
+    with Image.open(tmp_path / "processed" / review["image_path"]) as padded:
+        assert padded.size == (WIDTH + 2 * REVIEW_MARGIN, HEIGHT + 2 * REVIEW_MARGIN)
+    to_review = np.array(review["source_to_review"])
+    preview_corners = cv2.perspectiveTransform(np.float32([front["source_polygon"]]), to_review)[0]
+    np.testing.assert_allclose(preview_corners, rectified + REVIEW_MARGIN, atol=1e-3)
+    assert (tmp_path / "processed" / review["overlay_path"]).is_file()
     assert photo.read_bytes() == original
 
 
@@ -72,6 +79,54 @@ def test_slab_label_excluded_and_missing_outline_flagged(tmp_path, source):
     Image.fromarray(image).save(bad)
     assert set(preprocess(tmp_path, photo, bad, source=source)["side_errors"]) == {"back"}
     assert metadata(tmp_path)["sides"]["back"]["status"] == "review"
+
+
+@pytest.mark.parametrize("condition", ["clear", "empty", "glare"])
+def test_illuminated_tray_preserves_the_card_or_requires_review(tmp_path, condition):
+    tray = np.full((640, 480, 3), 235, dtype=np.uint8)
+    cv2.circle(tray, (240, 43), 32, (135, 135, 135), -1)
+    cv2.circle(tray, (240, 598), 32, (135, 135, 135), -1)
+    if condition != "empty":
+        tray[62:578, 56:424] = (120, 155, 165)
+        # Higher-contrast artwork sits close to the top edge of the card.
+        tray[78:410, 75:407] = (15, 20, 25)
+    if condition == "glare":
+        tray[318:550, 392:442] = (235, 235, 235)
+
+    source = np.float32([[0, 0], [479, 0], [479, 639], [0, 639]])
+    frame = np.float32([[66, 61], [548, 44], [576, 687], [80, 704]])
+    perspective = cv2.getPerspectiveTransform(source, frame)
+    photo = tmp_path / "tray.png"
+    Image.fromarray(cv2.warpPerspective(tray, perspective, (640, 750))).save(photo)
+
+    result = preprocess(tmp_path, photo, photo)
+    if condition != "clear":
+        assert set(result["side_errors"]) == {"front", "back"}
+        assert not list((tmp_path / "processed").glob("rectified-*.png"))
+        return
+    assert set(result["rectified_paths"]) == {"front", "back"}
+    expected = cv2.perspectiveTransform(
+        np.float32([[[56, 62], [423, 62], [423, 577], [56, 577]]]), perspective
+    )[0]
+    front = metadata(tmp_path)["sides"]["front"]
+    np.testing.assert_allclose(front["estimated_card_polygon"], expected, atol=3)
+    protected = np.float32(front["source_polygon"])
+    # Check directional error: the crop must contain the known card rectangle.
+    for point in expected:
+        assert cv2.pointPolygonTest(protected, tuple(point), True) >= -0.5
+    outline = np.array(front["card_polygon_rectified"])
+    assert (outline.min(axis=0) > 0).all()
+    assert (outline.max(axis=0) < (WIDTH - 1, HEIGHT - 1)).all()
+
+
+def test_card_cut_off_by_photo_is_rejected(tmp_path):
+    photo = tmp_path / "clipped.png"
+    image = Image.new("RGB", (360, 485), (15, 15, 15))
+    image.paste((30, 130, 220), (70, 34, 380, 462))
+    image.save(photo)
+    result = preprocess(tmp_path, photo, photo)
+    assert set(result["side_errors"]) == {"front", "back"}
+    assert not list((tmp_path / "processed").glob("rectified-*.png"))
 
 
 def test_manual_override_must_be_valid_and_is_reported(tmp_path):
