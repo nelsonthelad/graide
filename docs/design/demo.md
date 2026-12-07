@@ -28,6 +28,27 @@ If presenting from `localhost` on the laptop, pass
 `--lan-url http://<laptop-LAN-IP>:8000` so the generated QR code uses the Wi-Fi
 address.
 
+### Access the demo from a phone when the server runs in WSL
+
+Start the server with `--host 0.0.0.0` and
+`--lan-url http://<Windows-Wi-Fi-IP>:8000`. Find the Windows Wi-Fi address
+with `ipconfig` in PowerShell. `localhost` in a QR link points to the
+device opening the link, so the phone needs the Windows Wi-Fi address.
+
+If WSL uses NAT, first test the Windows Wi-Fi URL in the phone browser.
+For NAT without an existing LAN forward, run these commands in an
+administrator PowerShell on the laptop. Substitute the Windows Wi-Fi address
+and the current WSL IPv4 address from `wsl -d Ubuntu hostname -I`.
+
+```powershell
+netsh interface portproxy add v4tov4 listenaddress=WINDOWS_WIFI_IP listenport=8000 connectaddress=WSL_IPV4 connectport=8000
+New-NetFirewallRule -DisplayName "GrAIde demo 8000" -Direction Inbound -Action Allow -Protocol TCP -LocalAddress WINDOWS_WIFI_IP -LocalPort 8000 -RemoteAddress LocalSubnet
+```
+
+The NAT address may change when WSL restarts. Mirrored networking on
+supported Windows 11 systems can also expose the server to the LAN. See
+[Microsoft's WSL networking guide](https://learn.microsoft.com/windows/wsl/networking).
+
 ## Rehearsal
 
 1. Start a scan on the laptop. Verify the phone opens that scan using the QR

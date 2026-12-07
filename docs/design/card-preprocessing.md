@@ -34,11 +34,27 @@ in frame so its outline can help distinguish the card from the label. Glare,
 low contrast, tight framing, and more than one plausible outline can require
 a retake or manual review.
 
+For the illuminated camera rig, keep the entire light ring and both finger
+cutouts in view. Preprocessing uses the rim to narrow the search to where
+the card sits, then fits four lines to the visible card edges. The rim is
+never used as the card boundary once the rig is recognized. If the edge
+fits disagree or a side is obscured, the capture needs review. For accepted
+tray photos, the crop moves each edge slightly outward based on the spread of
+the nearby edge samples. This protects the border against small fitting errors.
+
+Each ready side also includes a padded `review-<side>.png` and an annotated
+`review-<side>-outline.png`. Cyan marks the estimated physical edge and
+orange marks the crop boundary. Use the plain review image to inspect pixels
+under the lines. The review images are separate from the grading inputs.
+
 Rectified images are 630 by 880 pixels, matching the nominal 63 by 88 mm
-card ratio. Metadata stores the four source points in rectified
-top-left, top-right, bottom-right, bottom-left correspondence and two 3 by 3
-perspective transforms. Source coordinates refer to the stored raster
-before EXIF rotation. Crop boxes use rectified pixel coordinates as
+card ratio. Metadata stores `source_polygon` for the rectified crop,
+`estimated_card_polygon` for the detected physical edge, and
+`card_polygon_rectified` for the same estimate in the rectified raster.
+Use the estimated physical edge when measuring borders. The stored
+perspective transforms let you map between the source, crop, and padded review
+images. Source coordinates refer to the stored raster before EXIF rotation.
+Crop boxes use rectified pixel coordinates as
 `[x, y, width, height]` with exclusive right and bottom boundaries.
 The corner patches and edge strips use the outer 15 percent on each axis.
 
@@ -54,8 +70,42 @@ stored raster. Every override is marked `manual` in the output metadata.
 }
 ```
 
-Before closing issue #4, review at least 10 real front/back captures across
-scans and phone photos. Include rotation, perspective, and glare. Check
-that each accepted crop excludes the slab and any label, then record the
-number of pairs accepted, the failures observed, and where teammates can
-retrieve the contact sheet. Store originals and generated images outside Git.
+## What we changed after testing the photos
+
+The first detector passed all 16 pairs from the shared Initial-Photo-Batch,
+but the contact sheet showed it had traced the illuminated tray on 31 of
+32 sides. Aegislash's back had two plausible rectangles and the larger one
+won. Riolu's back was the exception because the tray outline didn't qualify
+on that photo. Tightening the aspect ratio alone would still have missed
+fronts where glare or artwork broke the card outline.
+
+We now look for the light ring and finger cutouts when the tray is in view.
+Once we find the tray, we search inward for the first supported edge on each
+side. This lets the detector follow a weak card edge even when an artwork
+border has more contrast. We require support on both halves of each edge
+and ask for a retake if the fit is uncertain. For photos without the tray,
+we check candidate outlines against the image edges before accepting them.
+
+Drapion VSTAR's front showed why getting the general outline right still
+wasn't enough. The old right crop ran close to the silver edge. We kept the
+estimated edge in the metadata and moved the saved crop slightly outward,
+using the spread of the edge samples to decide how far. On Drapion that
+added about three pixels on the right at the 630 by 880 output size. A
+narrow strip of tray can remain, so use the estimated edge for centering
+and edge measurements. Each accepted side has a padded review image and an
+overlay that show both boundaries.
+
+## Validation
+
+The final run used the same 16 raw-card pairs. Fourteen pairs passed visual
+review with no visible clipping. The front of Ethan's Typhlosion and both
+sides of Lumiose Galette were flagged for review. We checked the edge
+overlays and compared Drapion's old and new right crop directly. The photos
+and review images stay outside Git. The batch command above recreates the
+contact sheet and per-side overlays from a manifest.
+
+Synthetic tests cover perspective transforms, crop coordinates, preserving
+the full card in a tray, and rejecting an empty tray, an obscured edge, or a
+photo that cuts off the card. The slab-label rejection test uses a synthetic
+image. Real PSA scans still need a separate visual check before relying on
+those crops for training or evaluation.

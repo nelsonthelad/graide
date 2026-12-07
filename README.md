@@ -22,23 +22,91 @@ laptop and accept front and back photos. Grading requires the shared
 preprocessing and a trained checkpoint. Empty folders contain `.gitkeep` files to
 preserve the structure in Git.
 
-## Setup and contributor commands
+## Run the application
 
-The project uses Python 3.12 on Linux x86-64 and Apple Silicon macOS. Install
-[uv 0.10.12](https://github.com/astral-sh/uv/releases/tag/0.10.12), then run these
-commands from the repository root:
+### macOS and Linux
+
+On macOS, use an Apple Silicon Mac (`arm64`). On Linux, use an `x86_64`
+distribution. Open a terminal in the repository root and follow
+[Install and start GrAIde](#install-and-start-graide).
+
+### Windows (WSL 2)
+
+On x86-64 Windows, run the application in Ubuntu under WSL 2. If you need to
+install it, run this command from PowerShell as Administrator, then restart
+Windows. See [Microsoft's WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install).
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Open Ubuntu from the Start menu and complete its first-run setup. Clone or
+copy the repository into your Ubuntu home directory, then follow
+[Install and start GrAIde](#install-and-start-graide) from the Ubuntu terminal.
+Open the app in your Windows browser once the server is running.
+
+### Install and start GrAIde
+
+Install [uv 0.10.12](https://github.com/astral-sh/uv/releases/tag/0.10.12) if you
+do not already have that version.
+
+```sh
+curl -LsSf https://astral.sh/uv/0.10.12/install.sh | sh
+```
+
+If `uv` is unavailable after installation, reopen the terminal. From the
+repository root, run the following commands. `uv sync` installs the locked CPU
+dependencies in `venv/` and downloads Python 3.12 if needed.
 
 ```sh
 export UV_PROJECT_ENVIRONMENT=venv
 uv sync --locked --extra cpu
+uv run --no-sync python -m graide.app
+```
+
+Open `http://localhost:8000`, select **Start a scan**, and use **Upload from
+this device** to submit front and back photos. Press `Ctrl+C` in the terminal
+to stop the server.
+
+The upload flow works without model weights. To enable grade predictions when
+the paired model pipeline is installed, add `--checkpoint` followed by the path
+to your saved paired model.
+
+### Scan from a phone
+
+Connect the computer and phone to the same trusted Wi-Fi. Find the computer's
+Wi-Fi IPv4 address in macOS Wi-Fi settings under **Details** and **TCP/IP**,
+with `ip -4 address` on Linux, or with `ipconfig` in Windows PowerShell. Replace
+`192.168.1.25` below with that address and restart the server from the same
+terminal.
+
+```sh
+uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000 --lan-url http://192.168.1.25:8000
+```
+
+On Windows, run the server command in Ubuntu and use the Windows Wi-Fi address
+for `--lan-url`. WSL 2's default NAT setup can require port forwarding for the
+phone to reach the server. See the [WSL phone access instructions](docs/design/demo.md#access-the-demo-from-a-phone-when-the-server-runs-in-wsl).
+
+On the computer, open `http://localhost:8000` and select **Start a scan**. Scan
+the QR code with the phone camera and submit the **Front** and **Back** photos.
+The computer updates automatically. See the [demo runbook](docs/design/demo.md)
+for connectivity checks and rehearsal steps.
+
+## Contributor commands
+
+After installing the CPU dependencies, run these commands from the repository
+root.
+
+```sh
+export UV_PROJECT_ENVIRONMENT=venv
 uv run --no-sync python -c 'import graide; print(graide.__file__)'
 uv run --no-sync ruff check .
 uv run --no-sync pytest
 ```
 
-`uv sync` uses Python 3.12 from `.python-version`, downloads it if needed, and
-installs GrAIde in editable mode in `venv/` along with the development tools.
-Using a visible directory avoids an editable-import issue on some macOS setups.
+The CPU setup installs GrAIde in editable mode along with the development
+tools. Using `venv/` avoids an editable-import issue on some macOS setups.
 Set `UV_PROJECT_ENVIRONMENT` again when opening a new shell. On Linux the CPU
 extra uses PyTorch's CPU wheels. On macOS it uses the native PyPI wheels. OpenCV
 uses the headless build (`import cv2`) so it can run without desktop GUI libraries.
@@ -65,21 +133,6 @@ version with `%pip install uv==0.10.12` and set the environment directory with
 `%env UV_PROJECT_ENVIRONMENT=venv`. Prefix the shell commands above with `!`.
 Run project commands through `!uv run --no-sync` to use the locked Python 3.12
 environment from notebook cells.
-
-## Run the demo
-
-On the laptop, from the repository root, use the Python 3.12 setup above:
-
-```sh
-export UV_PROJECT_ENVIRONMENT=venv
-uv sync --locked --extra cpu
-uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000
-```
-
-Open `http://<laptop-LAN-IP>:8000` on the laptop and select **Start a scan**.
-Scan the QR code with the phone camera and submit the **Front** and **Back**
-photos. The laptop updates automatically. See the [demo runbook](docs/design/demo.md)
-for the checkpoint argument, connectivity checks, and rehearsal steps.
 
 ## Collect data
 
