@@ -315,3 +315,11 @@ meter { width: 100%; accent-color: var(--accent); }
   .secondary, .file-control { padding-inline: 12px; }
   .scan-steps li { font-size: 12px; }
 }
+
+.price-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.price-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.price-row input { flex: 1 1 240px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; }
+.price-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.price-table th, .price-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.price-table td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.price-table tr.predicted { background: rgba(40, 80, 111, 0.09); font-weight: 600; }

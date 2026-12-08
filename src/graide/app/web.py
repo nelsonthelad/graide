@@ -352,6 +352,47 @@ def create_app(
             abort(404)
         return send_file(path, mimetype=ANNOTATION_MIME_TYPES[path.suffix.lower()])
 
+    @app.post("/scans/<scan_id>/prices")
+    def card_prices(scan_id):
+        """Raw price and PSA prices around the predicted grade for the card typed in."""
+        with lock:
+            scan = get_scan(scan_id)
+            if scan.result is None:
+                return {"message": "Grade the card first."}, 409
+            grade = scan.result["grade"]
+            probabilities = {row["label"]: row["value"] for row in scan.result["probabilities"]}
+        query = str((request.get_json(silent=True) or {}).get("card", ""))[:120]
+        from ..pricing import PriceError, price_summary
+
+        try:
+            prices, others = price_client().lookup(query)
+        except PriceError as exc:
+            return {"message": str(exc)}, 422
+        return price_summary(prices, grade, probabilities, others)
+
+    @app.get("/scans/<scan_id>/identify")
+    def identify_card(scan_id):
+        """Read the card's name and number from its flattened front (slow; run after grading)."""
+        with lock:
+            scan = get_scan(scan_id)
+            if scan.result is None or scan.capture is None:
+                return {"message": "Grade the card first."}, 409
+            capture_id = scan.capture.id
+        cache = app.extensions.setdefault("card_guesses", {})
+        if capture_id not in cache:
+            from ..identify import identify
+
+            front = next(iter(sorted((output_root / capture_id).glob("rectified-front.*"))), None)
+            cache[capture_id] = identify(front) if front else None
+        return {"card": cache[capture_id]}
+
+    def price_client():
+        if "price_client" not in app.extensions:
+            from ..pricing import PriceClient
+
+            app.extensions["price_client"] = PriceClient()
+        return app.extensions["price_client"]
+
     def run_grading(scan, capture):
         def set_stage(stage):
             with lock:

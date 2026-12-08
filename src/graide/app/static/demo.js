@@ -318,6 +318,7 @@ function renderResult(result) {
   }
   document.querySelector("#evidence").hidden = !criteria.children.length && !annotations.children.length;
   results.hidden = false;
+  if (scanPage.dataset.identify) identifyCard();
 }
 
 function renderScan(scan) {
@@ -458,6 +459,108 @@ form.addEventListener("submit", async (event) => {
     }
   }
 });
+
+
+const priceForm = document.querySelector("#price-form");
+const priceMessage = document.querySelector("#price-message");
+
+function money(value) {
+  return value == null ? "No recent sales" : "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function priceRow(label, entry, highlight) {
+  const row = document.createElement("tr");
+  if (highlight) row.className = "predicted";
+  const sales = entry && entry.sales ? `${entry.sales}${entry.window_days ? ` in ${entry.window_days} days` : ""}` : "";
+  row.append(textElement("th", label), textElement("td", money(entry ? entry.median_usd : null)), textElement("td", sales));
+  row.firstChild.scope = "row";
+  return row;
+}
+
+function renderPrices(summary) {
+  const rows = document.querySelector("#price-rows");
+  rows.replaceChildren(priceRow("Raw (ungraded)", summary.raw, false));
+  for (const entry of summary.grades) {
+    rows.append(priceRow(`PSA ${entry.grade}${entry.predicted ? " (predicted)" : ""}`, entry, entry.predicted));
+  }
+  const card = summary.card;
+  showText(document.querySelector("#price-card-name"), card.name ? `${card.name}${card.set_name ? " · " + card.set_name : ""}` : "");
+  showText(
+    document.querySelector("#price-expected"),
+    summary.expected_graded_value == null
+      ? ""
+      : `Expected value if graded, weighting each grade by its probability: ${money(summary.expected_graded_value)}`,
+  );
+  const others = summary.other_matches.map((m) => `${m.name}${m.set_name ? " (" + m.set_name + ")" : ""}`);
+  showText(document.querySelector("#price-others"), others.length ? "Not this card? Other matches: " + others.join("; ") : "");
+  const credit = document.querySelector("#price-credit");
+  credit.replaceChildren();
+  if (summary.attribution) {
+    const link = document.createElement("a");
+    link.href = summary.attribution.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = summary.attribution.text;
+    credit.append(link, document.createTextNode(" · medians of recent completed sales"));
+  } else {
+    credit.textContent = `Prices ${summary.source}`;
+  }
+  document.querySelector("#price-result").hidden = false;
+}
+
+async function lookUpPrices() {
+  const button = priceForm.querySelector("button");
+  button.disabled = true;
+  showText(priceMessage, "Looking up prices...");
+  try {
+    const response = await fetch(scanPage.dataset.prices, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ card: document.querySelector("#price-card").value }),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      showText(priceMessage, body.message || "Prices could not be loaded.");
+      return;
+    }
+    showText(priceMessage, "");
+    renderPrices(body);
+  } catch {
+    showText(priceMessage, "Prices could not be loaded. Check the connection.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+let identifyStarted = false;
+
+// After grading, read the card's name and number, fill the box and look up prices.
+async function identifyCard() {
+  const input = document.querySelector("#price-card");
+  if (!priceForm || identifyStarted || input.value.trim()) return;
+  identifyStarted = true;
+  showText(priceMessage, "Reading the card's name and number...");
+  try {
+    const response = await fetch(scanPage.dataset.identify);
+    const body = await response.json();
+    if (input.value.trim()) return;
+    if (!response.ok || !body.card) {
+      showText(priceMessage, "Couldn't read the card. Type its name and number.");
+      return;
+    }
+    input.value = body.card.query;
+    await lookUpPrices();
+  } catch {
+    showText(priceMessage, "Couldn't read the card. Type its name and number.");
+  }
+}
+
+if (priceForm) {
+  priceForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    lookUpPrices();
+  });
+}
 
 poll();
 if (debugPanel) startDiagnostics(debugPanel);

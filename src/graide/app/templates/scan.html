@@ -6,6 +6,8 @@
      data-status="{{ url_for('scan_status', scan_id=scan_id) }}"
      data-upload="{{ url_for('upload_pair', scan_id=scan_id) }}"
      data-grade="{{ url_for('request_grade', scan_id=scan_id) }}"
+     data-prices="{{ url_for('card_prices', scan_id=scan_id) }}"
+     data-identify="{{ url_for('identify_card', scan_id=scan_id) }}"
      data-max-bytes="{{ max_image_bytes }}"
      data-phone="{{ 'true' if is_phone else 'false' }}">
   <div class="scan-heading">
@@ -125,6 +127,28 @@
     <p id="grade"></p>
     <h3>Grade probabilities</h3>
     <ul id="probabilities"></ul>
+    <div id="prices">
+      <h3>Market prices</h3>
+      <form id="price-form" class="price-form">
+        <label for="price-card">Card name and number</label>
+        <div class="price-row">
+          <input id="price-card" name="card" type="text" maxlength="120" autocomplete="off"
+                 placeholder="e.g. castform 020/191 or charizard base set 4">
+          <button type="submit" class="secondary">Look up prices</button>
+        </div>
+      </form>
+      <p id="price-message" role="status" hidden></p>
+      <div id="price-result" hidden>
+        <p id="price-card-name" class="secondary-text"></p>
+        <table class="price-table">
+          <thead><tr><th scope="col">Condition</th><th scope="col">Market price (USD)</th><th scope="col">Recent sales</th></tr></thead>
+          <tbody id="price-rows"></tbody>
+        </table>
+        <p id="price-expected"></p>
+        <p id="price-others" class="secondary-text" hidden></p>
+        <p id="price-credit" class="secondary-text"></p>
+      </div>
+    </div>
     <div id="evidence" hidden>
       <h3>Grading evidence</h3>
       <ul id="criteria"></ul>
