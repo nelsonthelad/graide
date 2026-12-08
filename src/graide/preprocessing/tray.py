@@ -8,7 +8,10 @@ RIM_BRIGHTNESS = 205
 MIN_EDGE_CONTRAST = 18
 MIN_EDGE_SUPPORT = 0.58
 MIN_END_SUPPORT = 0.44
-MAX_EDGE_GUARD = 3.0
+# A bent or lifted corner pushes part of an edge outside the fitted line; the crop is
+# widened by that much so the whole card stays in. 6 px (tray scale) still rejects
+# split votes between the card edge and artwork, but keeps creased cards.
+MAX_EDGE_GUARD = 6.0
 MIN_CARD_FILL = 0.72
 MAX_CARD_FILL = 0.87
 
