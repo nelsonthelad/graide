@@ -12,6 +12,7 @@
     <h1>{{ 'Capture card photos' if is_phone else 'Card scan' }}</h1>
     {% if not is_phone %}
     <form action="{{ url_for('new_scan') }}" method="post">
+      {% if debug %}<input type="hidden" name="debug" value="1">{% endif %}
       <button class="secondary" type="submit">Start a new scan</button>
     </form>
     {% endif %}
@@ -130,6 +131,20 @@
       <div id="annotations" class="photo-grid"></div>
     </div>
   </section>
+  {% if debug and not is_phone %}
+  <section id="debug-panel" class="panel" aria-labelledby="debug-heading"
+           data-url="{{ url_for('scan_diagnostics', scan_id=scan_id) }}">
+    <div class="scan-heading">
+      <h2 id="debug-heading">Scan diagnostics</h2>
+      <button id="debug-preset" type="button" class="secondary" disabled
+              data-url="{{ url_for('use_preset_card', scan_id=scan_id) }}">Grade preset card</button>
+    </div>
+    <p id="debug-connection" class="debug-warning" role="status">Connecting to diagnostics…</p>
+    <p id="debug-issue" class="debug-warning" role="status" hidden></p>
+    <ol id="debug-events" aria-label="Scan timeline, newest first"></ol>
+    <div id="debug-images" class="scan-columns" hidden></div>
+  </section>
+  {% endif %}
   <noscript>Enable JavaScript to upload photos and follow scan progress.</noscript>
 </div>
 <script src="{{ url_for('static', filename='demo.js') }}" defer></script>

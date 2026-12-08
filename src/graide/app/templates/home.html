@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Card grading demo{% endblock %}
 {% block main_class %}home-layout{% endblock %}
+{% block header_actions %}
+<button type="button" id="debug-toggle" class="secondary" aria-pressed="false">
+  Debug mode <span id="debug-toggle-state" aria-hidden="true">Off</span>
+</button>
+{% endblock %}
 {% block content %}
 <section class="intro panel">
   <h1>Grade a Pokémon card</h1>
   <p>Send front and back photos from your phone, or upload them from this device.</p>
   <form action="{{ url_for('new_scan') }}" method="post">
+    <input type="hidden" name="debug" id="debug-value" value="0">
     <button type="submit">Start a scan</button>
   </form>
 </section>
@@ -14,4 +20,15 @@
   <li><span aria-hidden="true">2</span>Photograph front and back</li>
   <li><span aria-hidden="true">3</span>Get your grade</li>
 </ol>
+<script>
+  const debugToggle = document.querySelector("#debug-toggle");
+  const debugValue = document.querySelector("#debug-value");
+  const debugState = document.querySelector("#debug-toggle-state");
+  debugToggle.addEventListener("click", () => {
+    const enabled = debugToggle.getAttribute("aria-pressed") === "false";
+    debugToggle.setAttribute("aria-pressed", String(enabled));
+    debugValue.value = enabled ? "1" : "0";
+    debugState.textContent = enabled ? "On" : "Off";
+  });
+</script>
 {% endblock %}

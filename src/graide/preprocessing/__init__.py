@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from functools import partial
 from pathlib import Path
 
 import cv2
@@ -77,15 +78,32 @@ def _choose_outline(candidates):
     return outer
 
 
-def _detect(image, *, slab):
+def _save_debug_image(path, image):
+    try:
+        Image.fromarray(image).save(path)
+    except (OSError, ValueError):
+        pass  # Keep the original retake message if the optional preview fails.
+
+
+def _detect(image, *, slab, debug_prefix=None):
     height, width = image.shape[:2]
     scale = min(1.0, DETECTION_SIZE / max(height, width))
     if scale < 1:
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     h, w = image.shape[:2]
     scale_to_source = np.array([w / width, h / height], dtype=np.float32)
+
+    def reject(message, edges):
+        if debug_prefix is not None:
+            _save_debug_image(debug_prefix.with_suffix(".edges.png"), edges)
+        raise ReviewRequired(message)
+
     if not slab:
-        tray_found, tray_outlines = find_tray_card(image, _order_quad)
+        show_tray = None
+        if debug_prefix is not None:
+            show_tray = partial(_save_debug_image, debug_prefix.with_suffix(".tray.png"))
+
+        tray_found, tray_outlines = find_tray_card(image, _order_quad, on_failure=show_tray)
         if tray_found:
             if tray_outlines is None:
                 raise ReviewRequired(
@@ -124,7 +142,7 @@ def _detect(image, *, slab):
         if slab and not has_slab_context:
             continue
         if not slab and has_slab_context:
-            raise ReviewRequired("This looks like a slab. Select PSA slab and submit the pair again.")
+            reject("This looks like a slab. Select PSA slab and submit the pair again.", edges)
         support = _edge_support(quad, edge_distance)
         if support >= MIN_OUTLINE_SUPPORT:
             candidates.append((quad, support - 2 * aspect_error))
@@ -132,8 +150,8 @@ def _detect(image, *, slab):
     selected = _choose_outline(candidates)
     if selected is None:
         if slab:
-            raise ReviewRequired("Keep the full slab and all four card corners visible. Reduce glare and retake.")
-        raise ReviewRequired("Show one full card against a plain, contrasting background. Reduce glare and retake.")
+            reject("Keep the full slab and all four card corners visible. Reduce glare and retake.", edges)
+        reject("Show one full card against a plain, contrasting background. Reduce glare and retake.", edges)
     quad = selected / scale_to_source
     return quad, quad
 
@@ -252,11 +270,15 @@ def _save_review(image, output_dir, side, transform, measured, crop):
     }
 
 
-def _process_side(path, output_dir, side, source, override):
+def _process_side(path, output_dir, side, source, override, *, debug=False):
     image, upright, orientation, source_sha256 = _read_image(path)
     height, width = image.shape[:2]
     if override is None:
-        polygon, crop = _detect(upright, slab=source in SLAB_SOURCES)
+        polygon, crop = _detect(
+            upright,
+            slab=source in SLAB_SOURCES,
+            debug_prefix=output_dir / f"debug-{side}" if debug else None,
+        )
         measured = _stored_coordinates(polygon, width, height, upright, orientation)
         quad = _stored_coordinates(crop, width, height, upright, orientation)
     else:
@@ -300,6 +322,7 @@ def preprocess_capture(
     physical_card_id: str | None = None,
     printed_identity_id: str | None = None,
     overrides: dict | None = None,
+    debug: bool = False,
 ) -> dict:
     """Process each side and publish the paths only once both sides pass."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -311,7 +334,8 @@ def preprocess_capture(
         else:
             try:
                 records[side] = _process_side(
-                    image_paths[side], output_dir, side, source, (overrides or {}).get(side)
+                    image_paths[side], output_dir, side, source,
+                    (overrides or {}).get(side), debug=debug,
                 )
             except ReviewRequired as error:
                 errors[side] = str(error)

@@ -61,6 +61,7 @@ def grade_capture(
         image_paths=capture.images,
         output_dir=output_dir,
         source=capture.source,
+        **({"debug": True} if capture.debug else {}),
     )
     if side_errors := prepared.get("side_errors"):
         raise GradingError(
@@ -71,13 +72,16 @@ def grade_capture(
         for side in SIDES
     }
 
+    if capture.debug:
+        set_stage("checkpoint")
     if checkpoint is None or not checkpoint.is_file():
         raise GradingError(
             "Start GrAIde with --checkpoint and the path to a saved paired model.",
             title="Grading unavailable: model weights not found",
         )
 
-    set_stage("grading")
+    if not capture.debug:
+        set_stage("grading")
     try:
         load_model = _shared_function(
             "graide.models",
@@ -93,6 +97,8 @@ def grade_capture(
         raise GradingError(
             "The checkpoint could not be loaded. Check that it matches the paired CPU model."
         ) from exc
+    if capture.debug:
+        set_stage("grading")
     prediction = predict(rectified["front"], rectified["back"])
     probabilities = prediction["probabilities"]
     values = [float(probabilities[key]) for key in GRADE_CLASSES]

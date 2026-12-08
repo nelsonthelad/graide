@@ -21,6 +21,9 @@ const submit = document.querySelector("#submit-photos");
 const uploadMessage = document.querySelector("#upload-message");
 const results = document.querySelector("#results");
 const scanPhotos = document.querySelector("#scan-photos");
+const debugPanel = document.querySelector("#debug-panel");
+const debugIssue = document.querySelector("#debug-issue");
+const debugPreset = document.querySelector("#debug-preset");
 const maxBytes = Number(scanPage.dataset.maxBytes);
 
 const sideControls = new Map(
@@ -45,6 +48,7 @@ let uploading = false;
 let choosingOnDesktop = false;
 let requestedGrade;
 let sendingGrade = false;
+let requestingPreset = false;
 
 function showText(element, message) {
   if (element.textContent !== message) element.textContent = message;
@@ -184,6 +188,31 @@ desktopGrade?.addEventListener("click", async () => {
   }
 });
 
+debugPreset?.addEventListener("click", async () => {
+  if (!currentScan || uploading || requestingPreset) return;
+  requestingPreset = true;
+  debugPreset.disabled = true;
+  showText(debugIssue, "");
+  let accepted = false;
+  try {
+    const body = new FormData();
+    body.set("attempt", currentScan.attempt);
+    const response = await fetch(debugPreset.dataset.url, { method: "POST", body });
+    accepted = response.ok;
+    if (!accepted) {
+      const message = response.status === 404
+        ? "This scan has expired. Start a new scan to try the preset."
+        : (await response.json()).message;
+      showText(debugIssue, message);
+    }
+  } catch {
+    showText(debugIssue, "Could not start the preset scan. Check the connection and retry.");
+  } finally {
+    requestingPreset = false;
+    if (!accepted) renderScan(currentScan);
+  }
+});
+
 function textElement(tag, text) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -192,6 +221,72 @@ function textElement(tag, text) {
 
 function sideName(side) {
   return side === "front" ? "Front" : "Back";
+}
+
+function startDiagnostics(panel) {
+  const connectionNotice = panel.querySelector("#debug-connection");
+  const timeline = panel.querySelector("#debug-events");
+  const gallery = panel.querySelector("#debug-images");
+  let previousEvents;
+  let previousImages;
+
+  async function refresh() {
+    try {
+      const response = await fetch(panel.dataset.url);
+      if (response.status === 404) {
+        showText(connectionNotice, "This scan has expired. The last diagnostics are shown below.");
+        return;
+      }
+      if (!response.ok) throw new Error("Diagnostics unavailable");
+      const { events, images, complete } = await response.json();
+      showText(connectionNotice, "");
+
+      const eventSnapshot = JSON.stringify(events);
+      if (eventSnapshot !== previousEvents) {
+        timeline.replaceChildren(...events.slice().reverse().map((event) => {
+          const row = document.createElement("li");
+          row.dataset.error = event.error;
+          const side = event.side ? ` · ${sideName(event.side)}` : "";
+          const label = `Attempt ${event.attempt} · ${event.step}${side}`;
+          row.append(textElement("strong", label), textElement("span", event.message));
+          return row;
+        }));
+        previousEvents = eventSnapshot;
+      }
+
+      const imageSnapshot = JSON.stringify(images);
+      if (imageSnapshot !== previousImages) {
+        gallery.replaceChildren(...Object.entries(images).filter(([, items]) => items.length).map(([side, items]) => {
+          const group = document.createElement("section");
+          const figures = document.createElement("div");
+          figures.className = "debug-figures";
+          for (const { label, url } of items) {
+            const image = document.createElement("img");
+            image.src = url;
+            image.alt = `${sideName(side)} · ${label}`;
+            const figure = document.createElement("figure");
+            const caption = textElement("figcaption", label);
+            image.addEventListener("error", () => {
+              image.hidden = true;
+              caption.textContent = `${label} unavailable`;
+            });
+            figure.append(image, caption);
+            figures.append(figure);
+          }
+          group.append(textElement("h3", sideName(side)), figures);
+          return group;
+        }));
+        gallery.hidden = !gallery.children.length;
+        previousImages = imageSnapshot;
+      }
+      if (complete) return;
+    } catch {
+      showText(connectionNotice, "Connection interrupted. The last diagnostics are shown below.");
+    }
+    window.setTimeout(refresh, 900);
+  }
+
+  refresh();
 }
 
 function renderResult(result) {
@@ -228,6 +323,7 @@ function renderResult(result) {
 function renderScan(scan) {
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
+  if (debugPreset) debugPreset.disabled = !acceptingPhotos || uploading || requestingPreset;
   const waitingForPhone = !isPhone && scan.stage === "waiting" && !choosingOnDesktop;
   const phonePaired = scan.phone_connected;
   const saved = scan.capture_id;
@@ -297,6 +393,7 @@ async function poll() {
     const response = await fetch(scanPage.dataset.status);
     if (response.status === 404) {
       form.hidden = true;
+      if (debugPreset) debugPreset.disabled = true;
       if (waitingTools) waitingTools.hidden = true;
       if (scanPhotos) scanPhotos.hidden = true;
       footer.hidden = true;
@@ -315,23 +412,29 @@ async function poll() {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (uploading || !currentScan) return;
+  if (uploading || requestingPreset || !currentScan) return;
   const body = new FormData();
   body.set("attempt", currentScan.attempt);
   body.set("source", form.elements.source.value);
   let valid = true;
+  const validationIssues = [];
   for (const [side, control] of sideControls) {
     const { file } = control;
     let error = "";
     if (!file) error = "Take or choose a photo.";
     else if (file.size > maxBytes) error = "Choose a photo that is 12 MiB or smaller.";
     showText(control.error, error);
-    if (error) valid = false;
+    if (error) {
+      valid = false;
+      if (debugIssue) validationIssues.push(`${sideName(side)} · ${error}`);
+    }
     else body.set(side, file);
   }
+  if (debugIssue) showText(debugIssue, validationIssues.join(" "));
   if (!valid) return;
 
   uploading = true;
+  if (debugPreset) debugPreset.disabled = true;
   submit.disabled = true;
   for (const control of sideControls.values()) {
     for (const input of control.inputs) input.disabled = true;
@@ -346,6 +449,7 @@ form.addEventListener("submit", async (event) => {
     showText(uploadMessage, response.ok ? "Photos saved on the laptop." : data.message ?? "");
   } catch {
     showText(uploadMessage, "The upload was interrupted. Check Wi-Fi and try again.");
+    if (debugIssue) showText(debugIssue, "Photo upload interrupted. Check Wi-Fi and try again.");
   } finally {
     uploading = false;
     submit.disabled = false;
@@ -356,3 +460,4 @@ form.addEventListener("submit", async (event) => {
 });
 
 poll();
+if (debugPanel) startDiagnostics(debugPanel);

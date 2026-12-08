@@ -38,8 +38,8 @@ def demo(tmp_path):
     app.extensions["grading_executor"].shutdown()
 
 
-def start_scan(client):
-    response = client.post("/scans")
+def start_scan(client, *, debug=False):
+    response = client.post("/scans", data={"debug": "1"} if debug else {})
     assert response.status_code == 303
     scan = response.headers["Location"]
     assert client.get(scan + "/status").json["stage"] == "waiting"
@@ -283,3 +283,134 @@ def test_preprocessing_requests_retake_before_checkpoint_check(demo):
     assert (outputs / capture_id / "rectified-front.png").is_file()
     assert upload(client, scan, front, image_bytes(), attempt=state["attempt"]).status_code == 202
     assert "model weights not found" in finished(client, scan)["error_title"]
+
+
+def test_debug_scan_shows_validation_crop_failure_and_retake(demo, monkeypatch):
+    app, _, outputs, checkpoint = demo
+    checkpoint.write_bytes(b"checkpoint fixture")
+    monkeypatch.setattr(
+        graide.models, "load_paired_model",
+        lambda *args, **kwargs: lambda front, back: {
+            "probabilities": dict.fromkeys(("6_or_below", "7", "8", "9", "10"), 0.2)
+        },
+    )
+    laptop, phone = app.test_client(), app.test_client()
+    home = laptop.get("/").data
+    assert b'id="debug-toggle" class="secondary" aria-pressed="false"' in home
+    assert b'name="debug" id="debug-value" value="0"' in home
+    scan = start_scan(laptop, debug=True)
+    other_scan = start_scan(laptop, debug=True)
+    off_scan = start_scan(laptop)
+    assert b'id="debug-panel"' in laptop.get(scan).data
+    assert b'type="hidden" name="debug" value="1"' in laptop.get(scan).data
+    assert b'id="debug-panel"' not in laptop.get(off_scan).data
+    assert laptop.get(off_scan + "/diagnostics").status_code == 404
+    assert b'id="debug-panel"' not in phone.get(scan.replace("/scans/", "/capture/")).data
+    assert "events" not in phone.get(scan + "/status").json
+
+    diagnostics = scan + "/diagnostics"
+    front = image_bytes()
+    assert upload(phone, scan, front, b"invalid").status_code == 422
+    last_event = laptop.get(diagnostics).json["events"][-1]
+    assert (last_event["step"], last_event["side"], last_event["error"]) == (
+        "Photo upload", "back", True
+    )
+    blank = BytesIO()
+    Image.new("RGB", (240, 300), "gray").save(blank, "PNG")
+    assert upload(phone, scan, front, blank.getvalue()).status_code == 202
+    rejected = finished(laptop, scan)
+    debug = laptop.get(diagnostics).json
+    assert any(event["message"] == "Phone connected." for event in debug["events"])
+    last_event = debug["events"][-1]
+    assert (last_event["step"], last_event["side"], last_event["error"]) == (
+        "Card detection and cropping", "back", True
+    )
+    images = debug["images"]
+    assert [item["label"] for item in images["front"]] == [
+        "Original photo", "Detected boundary and crop", "Rectified card"
+    ]
+    assert [item["label"] for item in images["back"]] == ["Original photo", "Detector edges"]
+    for side in images.values():
+        for item in side:
+            response = laptop.get(item["url"])
+            assert response.status_code == 200
+            assert response.mimetype.startswith("image/")
+    previous_edge = images["back"][-1]["url"]
+    assert laptop.get(previous_edge.replace(scan, other_scan, 1)).status_code == 404
+    assert laptop.get(previous_edge.replace(scan, off_scan, 1)).status_code == 404
+    assert laptop.get(previous_edge.replace("edges.png", "arbitrary.png")).status_code == 404
+
+    assert upload(phone, scan, front, front, attempt=rejected["attempt"]).status_code == 202
+    final = finished(laptop, scan)
+    debug = laptop.get(diagnostics).json
+    assert final["stage"] == "complete"
+    assert debug["complete"]
+    assert all(event["attempt"] == 2 for event in debug["events"][-3:])
+    assert [event["step"] for event in debug["events"][-3:]] == [
+        "Model checkpoint", "Inference", "Results"
+    ]
+    assert final["capture_id"] in debug["images"]["back"][0]["url"]
+    assert laptop.get(previous_edge).status_code == 404
+
+    assert upload(laptop, off_scan, front, blank.getvalue()).status_code == 202
+    off_capture = finished(laptop, off_scan)["capture_id"]
+    assert not list((outputs / off_capture).glob("debug-*.png"))
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_debug_identifies_checkpoint_failures(demo, monkeypatch, missing):
+    app, _, _, checkpoint = demo
+    if not missing:
+        checkpoint.write_bytes(b"bad checkpoint")
+
+        def incompatible(*args, **kwargs):
+            raise ValueError("Internal reason")
+
+        monkeypatch.setattr(graide.models, "load_paired_model", incompatible)
+    client = app.test_client()
+    scan = start_scan(client, debug=True)
+    assert upload(client, scan, image_bytes(), image_bytes()).status_code == 202
+    assert finished(client, scan)["stage"] == "failed"
+    debug = client.get(scan + "/diagnostics").json
+    last_event = debug["events"][-1]
+    assert last_event["step"] == "Model checkpoint"
+    assert last_event["error"]
+    expected = "--checkpoint" if missing else "could not be loaded"
+    assert expected in last_event["message"]
+    assert "Internal reason" not in last_event["message"]
+    assert all(len(images) == 3 for images in debug["images"].values())
+
+
+def test_debug_preset_runs_the_paired_model_without_uploads(demo):
+    from graide.models.paired import PairedResNet18, save_checkpoint
+
+    app, originals, outputs, checkpoint = demo
+    save_checkpoint(checkpoint, PairedResNet18(weights=None), {"purpose": "test"})
+    laptop = app.test_client()
+    normal_scan = start_scan(laptop)
+    assert laptop.post(normal_scan + "/preset", data={"attempt": "0"}).status_code == 404
+    assert b"Grade preset card" not in laptop.get(normal_scan).data
+
+    scan = start_scan(laptop, debug=True)
+    phone_page = scan.replace("/scans/", "/capture/")
+    assert b"Grade preset card" in laptop.get(scan).data
+    assert b"Grade preset card" not in laptop.get(phone_page).data
+    assert laptop.post(scan + "/preset", data={"attempt": "1"}).status_code == 409
+
+    response = laptop.post(scan + "/preset", data={"attempt": "0"})
+    assert response.status_code == 202
+    assert laptop.post(scan + "/preset", data={"attempt": "0"}).status_code == 409
+    final = finished(laptop, scan)
+    assert final["stage"] == "complete"
+    assert len(final["result"]["probabilities"]) == 5
+    assert sum(row["value"] for row in final["result"]["probabilities"]) == pytest.approx(1)
+    capture_id = final["capture_id"]
+    assert not originals.exists()
+    preset = outputs / "preset-captures" / capture_id
+    assert json.loads((preset / "capture.json").read_text())["source"] == "debug_preset"
+    assert (preset / "front.png").read_bytes() != (preset / "back.png").read_bytes()
+    diagnostics = laptop.get(scan + "/diagnostics").json
+    assert any("preset card pair" in event["message"] for event in diagnostics["events"])
+    for side in ("front", "back"):
+        assert (outputs / capture_id / f"rectified-{side}.png").is_file()
+        assert laptop.get(diagnostics["images"][side][0]["url"]).status_code == 200
