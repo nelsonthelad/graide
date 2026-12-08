@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import BinaryIO
 from uuid import uuid4
 
 from PIL import Image, ImageDraw
@@ -34,7 +35,11 @@ class Capture:
 def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> Photo:
     if upload is None:
         raise ValueError("Take or choose a photo.")
-    content = upload.stream.read(MAX_IMAGE_BYTES + 1)
+    return read_photo_stream(upload.stream, max_pixels=max_pixels)
+
+
+def read_photo_stream(stream: BinaryIO, *, max_pixels: int | None = None) -> Photo:
+    content = stream.read(MAX_IMAGE_BYTES + 1)
     if not content:
         raise ValueError("Take or choose a photo.")
     if len(content) > MAX_IMAGE_BYTES:

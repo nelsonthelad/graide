@@ -1,0 +1,157 @@
+#!/bin/sh
+set -eu
+
+project_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+environment="$project_root/venv"
+
+usage() {
+    cat <<'EOF'
+Usage: ./graide [command] [options]
+
+  build [--cpu | --cuda]       Install the locked development environment
+  run [options]                Start the web demo with the bundled grade model
+  grade --front F --back B     Grade a photo pair in the terminal
+  train MODEL [options]        Train grade-v3, forest, or paired-resnet18
+
+Run ./graide for the interactive menu or add --help to a command for its options.
+EOF
+}
+
+fail() {
+    printf '%s\n' "$1" >&2
+    exit "$2"
+}
+
+build() {
+    if [ "$#" -gt 1 ]; then
+        fail 'Usage: ./graide build [--cpu | --cuda]' 2
+    fi
+    case "${1:---cpu}" in
+        --cpu) extra=cpu ;;
+        --cuda)
+            if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
+                fail 'The CUDA build requires x86-64 Linux. Use ./graide build --cpu.' 2
+            fi
+            extra=cuda
+            ;;
+        -h|--help)
+            printf '%s\n' 'Usage: ./graide build [--cpu | --cuda]' \
+                'Install locked development dependencies into venv/. Defaults to CPU.'
+            return
+            ;;
+        *) fail 'Usage: ./graide build [--cpu | --cuda]' 2 ;;
+    esac
+    command -v uv >/dev/null 2>&1 || fail 'Install uv 0.10.12 using the project README, then run ./graide build.' 1
+    UV_PROJECT_ENVIRONMENT="$environment" exec uv sync --project "$project_root" --locked --extra "$extra"
+}
+
+run_python() {
+    [ -x "$environment/bin/python" ] || fail 'Build GrAIde first with ./graide build.' 1
+    exec "$environment/bin/python" "$@"
+}
+
+train_usage() {
+    printf '%s\n' 'Usage: ./graide train {grade-v3|forest|paired-resnet18} [options]' \
+        'Add --help after the model name to see its training options.'
+}
+
+train_model() {
+    case "${1:-}" in
+        grade-v3) module=graide.features ;;
+        forest) module=graide.features.forest ;;
+        paired-resnet18) module=graide.models ;;
+        -h|--help) train_usage; return ;;
+        *) train_usage >&2; exit 2 ;;
+    esac
+    shift
+    run_python -m "$module" train "$@"
+}
+
+prompt() {
+    printf '%s' "$1"
+    IFS= read -r answer || exit 0
+}
+
+required_prompt() {
+    prompt "$1"
+    while [ -z "$answer" ]; do
+        printf '%s\n' 'Enter a path to continue.'
+        prompt "$1"
+    done
+}
+
+grade_menu() {
+    required_prompt 'Front photo path: '
+    front=$answer
+    required_prompt 'Back photo path: '
+    back=$answer
+    prompt 'Photo source [phone_raw/phone_slab, default phone_raw]: '
+    set -- grade --front "$front" --back "$back" --source "${answer:-phone_raw}"
+    prompt 'Checkpoint path [bundled grade-v3]: '
+    if [ -n "$answer" ]; then
+        set -- "$@" --checkpoint "$answer"
+    fi
+    run_python -m graide.cli "$@"
+}
+
+train_menu() {
+    prompt 'Model [grade-v3/forest/paired-resnet18, default grade-v3]: '
+    model=${answer:-grade-v3}
+    case "$model" in
+        grade-v3|forest|paired-resnet18) ;;
+        *) train_usage >&2; exit 2 ;;
+    esac
+    required_prompt 'Manifest path: '
+    set -- "$model" --manifest "$answer"
+    required_prompt 'Preprocessing summary path: '
+    set -- "$@" --preprocessing-summary "$answer"
+    if [ "$model" = paired-resnet18 ]; then
+        required_prompt 'Data root path: '
+        set -- "$@" --data-root "$answer"
+        required_prompt 'Dataset split path: '
+        set -- "$@" --split "$answer"
+        required_prompt 'New output directory: '
+        set -- "$@" --output-dir "$answer"
+    else
+        required_prompt 'Output checkpoint path: '
+        set -- "$@" --output "$answer"
+        required_prompt 'Output report path: '
+        set -- "$@" --report "$answer"
+    fi
+    train_model "$@"
+}
+
+menu() {
+    while :; do
+        printf '%s\n' 'GrAIde development CLI' '  1. Build' '  2. Run web demo' \
+            '  3. Grade local photos' '  4. Train a model' '  5. Quit'
+        prompt 'Choose an option: '
+        case "$answer" in
+            1) build ;;
+            2) run_python -m graide.cli run ;;
+            3) grade_menu ;;
+            4) train_menu ;;
+            5|q|Q) return ;;
+            *) printf '%s\n\n' 'Choose a number from 1 to 5.' ;;
+        esac
+    done
+}
+
+if [ "$#" -eq 0 ]; then
+    if [ -t 0 ] && [ -t 1 ]; then
+        menu
+    else
+        usage
+    fi
+    exit 0
+fi
+
+command=$1
+shift
+case "$command" in
+    -h|--help) usage ;;
+    build) build "$@" ;;
+    run|grade) run_python -m graide.cli "$command" "$@" ;;
+    train) train_model "$@" ;;
+    *) usage >&2; fail "Unknown command: $command" 2 ;;
+esac

@@ -100,10 +100,10 @@ def grade_capture(
     except ModuleNotFoundError as exc:
         if exc.name not in {"torch", "torchvision"}:
             raise
-        raise GradingError("Install GrAIde with the CPU extra to load the paired model.") from exc
+        raise GradingError("Install GrAIde with the CPU extra to load the model.") from exc
     except (OSError, RuntimeError, ValueError) as exc:
         raise GradingError(
-            "The checkpoint could not be loaded. Check that it matches the paired CPU model."
+            "The checkpoint could not be loaded. Check that it is a saved GrAIde model."
         ) from exc
     if capture.debug:
         set_stage("grading")

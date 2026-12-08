@@ -223,3 +223,7 @@ def main(argv=None) -> int:
         )
     print(f"Model: {args.output}\nReport: {args.report}")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
