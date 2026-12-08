@@ -70,6 +70,37 @@ stored raster. Every override is marked `manual` in the output metadata.
 }
 ```
 
+### Official PSA scans
+
+The general detector often locks onto the label, the slab's outer edge or the
+walls of the recess in official PSA scans, so only 15 of the first 82 pairs
+came out ready. `graide.preprocessing.psa_scan` handles these scans instead.
+The recess sits in nearly the same place in every slab-cropped scan, so each
+side of the card is searched for in a narrow window there. The card's edge is
+the step from the recess wall's bright stripes, or the dark band above and
+below the card, into the card's smooth border. Each side is then refit as a
+line to absorb a slight tilt.
+
+```bash
+uv run --no-sync python scripts/psa_scan_overrides.py \
+  --manifest data/manifests/psa_pilot.v1.jsonl --data-root data \
+  --fixes data/annotations/psa-scan-edge-fixes.v1.json \
+  --output data/annotations/psa-scan-overrides.v1.json
+```
+
+The script writes the corners in the overrides format above and a review
+sheet in `data/interim/` with each side's four edge midpoints zoomed in. The
+red line should sit exactly where the card meets the slab. We reviewed all
+164 sides of the pilot this way; the finder got 149 sides right, and 18
+edges on the other 15 sides (mostly the top of a front, where it stopped on the slab
+above the dark band) are corrected by hand in
+`psa-scan-edge-fixes.v1.json` as pixel shifts. Pass the resulting overrides
+with `--overrides`; all 82 pilot pairs are then ready.
+
+The scans are not always scaled evenly, so a correct outline's width-to-height
+ratio ranges from about 0.70 to 0.735 rather than the card's 0.716. Card shape
+is therefore not used as a check.
+
 ## What we changed after testing the photos
 
 The first detector passed all 16 pairs from the shared Initial-Photo-Batch,
