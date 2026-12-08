@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from werkzeug.datastructures import FileStorage
 
 SIDES = ("front", "back")
@@ -28,6 +28,7 @@ class Capture:
     id: str
     images: dict[str, Path]
     source: str = "phone_raw"
+    debug: bool = False
 
 
 def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> Photo:
@@ -58,8 +59,34 @@ def read_photo(upload: FileStorage | None, *, max_pixels: int | None = None) -> 
         ) from None
 
 
+def preset_card_photos() -> dict[str, Photo]:
+    """Generate a fixed synthetic pair with a detectable card border."""
+    photos = {}
+    for side, border, artwork in (
+        ("front", "#eac55e", "#34796d"),
+        ("back", "#5488d7", "#263a70"),
+    ):
+        image = Image.new("RGB", (360, 440), "#202229")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((60, 52, 299, 387), fill=border)
+        draw.rectangle((75, 67, 284, 372), fill="#f3f0df")
+        draw.rectangle((87, 120, 272, 279), fill=artwork)
+        draw.ellipse((134, 154, 226, 246), fill=border)
+        draw.text((87, 87), f"GRAIDE TEST CARD · {side.upper()}", fill="#202229")
+        draw.line((87, 313, 272, 313), fill=artwork, width=4)
+        draw.line((87, 334, 243, 334), fill=artwork, width=4)
+        with BytesIO() as buffer:
+            image.save(buffer, "PNG")
+            photos[side] = Photo(buffer.getvalue(), ".png")
+    return photos
+
+
 def save_capture(
-    root: Path, photos: dict[str, Photo], *, source: str = "phone_raw"
+    root: Path,
+    photos: dict[str, Photo],
+    *,
+    source: str = "phone_raw",
+    provenance: str = "demo_upload",
 ) -> Capture:
     capture_id = uuid4().hex
     capture_dir = root / capture_id
@@ -67,7 +94,7 @@ def save_capture(
     metadata = {
         "schema_version": 1,
         "capture_id": capture_id,
-        "source": "demo_upload",
+        "source": provenance,
         "card_source": source,
         "received_at": datetime.now(UTC).isoformat(),
         "images": [

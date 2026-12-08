@@ -1,6 +1,7 @@
+from collections import deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
@@ -23,6 +24,7 @@ from .capture import (
     MAX_REQUEST_BYTES,
     SIDES,
     Capture,
+    preset_card_photos,
     read_photo,
     save_capture,
 )
@@ -33,6 +35,7 @@ STAGE_MESSAGES = {
     "saving": "Saving the original photos.",
     "queued": "Photos saved. Waiting to preprocess.",
     "preprocessing": "Isolating the card on both sides.",
+    "checkpoint": "Loading the paired model checkpoint.",
     "grading": "Predicting the grade.",
     "complete": "Grading complete.",
     "failed": "This scan needs attention.",
@@ -41,6 +44,22 @@ ANNOTATION_MIME_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
+}
+DEBUG_STEPS = {
+    "pairing": "Phone pairing",
+    "upload": "Photo upload",
+    "saving": "Save originals",
+    "queued": "Grading queue",
+    "preprocessing": "Card detection and cropping",
+    "checkpoint": "Model checkpoint",
+    "grading": "Inference",
+    "complete": "Results",
+}
+DEBUG_IMAGES = {
+    "boundary": ("Detected boundary and crop", "review-{side}-outline.png"),
+    "rectified": ("Rectified card", "rectified-{side}.png"),
+    "edges": ("Detector edges", "debug-{side}.edges.png"),
+    "tray": ("Tray detector input", "debug-{side}.tray.png"),
 }
 
 
@@ -56,6 +75,18 @@ class Scan:
     error_title: str | None = None
     side_errors: dict[str, str] = field(default_factory=dict)
     result: dict | None = None
+    debug: bool = False
+    debug_events: deque[dict] = field(default_factory=lambda: deque(maxlen=40))
+
+    def record(self, step: str, message: str, *, error=False, side=None):
+        if self.debug:
+            self.debug_events.append({
+                "step": DEBUG_STEPS[step],
+                "message": message,
+                "error": error,
+                "side": side,
+                "attempt": self.attempt + 1,
+            })
 
     def accepts(self, attempt: int | None) -> bool:
         return self.attempt == attempt and (
@@ -111,7 +142,18 @@ def create_app(
 
     @app.errorhandler(RequestEntityTooLarge)
     def request_too_large(_error):
-        return {"message": "Upload one image per side, up to 12 MiB each."}, 413
+        message = "Upload one image per side, up to 12 MiB each."
+        if request.endpoint in {"upload_pair", "share_preview"}:
+            with lock:
+                scan = get_scan(request.view_args["scan_id"])
+                preview = request.endpoint == "share_preview"
+                scan.record(
+                    "pairing" if preview else "upload",
+                    "The photo preview exceeded the upload limit." if preview else message,
+                    error=True,
+                    side=request.view_args.get("side"),
+                )
+        return {"message": message}, 413
 
     @app.get("/")
     def home():
@@ -121,12 +163,14 @@ def create_app(
     def new_scan():
         scan_id = uuid4().hex
         with lock:
-            scans[scan_id] = Scan()
+            scan = Scan(debug=request.form.get("debug") == "1")
+            scan.record("pairing", "Waiting for the phone or a desktop upload.")
+            scans[scan_id] = scan
         return redirect(url_for("scan_page", scan_id=scan_id), code=303)
 
     @app.get("/scans/<scan_id>")
     def scan_page(scan_id):
-        get_scan(scan_id)
+        scan = get_scan(scan_id)
         return render_template(
             "scan.html",
             scan_id=scan_id,
@@ -134,12 +178,16 @@ def create_app(
             is_phone=False,
             sides=SIDES,
             max_image_bytes=MAX_IMAGE_BYTES,
+            debug=scan.debug,
         )
 
     @app.get("/capture/<scan_id>")
     def capture_page(scan_id):
         with lock:
-            get_scan(scan_id).phone_connected = True
+            scan = get_scan(scan_id)
+            if not scan.phone_connected:
+                scan.record("pairing", "Phone connected.")
+                scan.phone_connected = True
         return render_template(
             "scan.html",
             scan_id=scan_id,
@@ -203,6 +251,57 @@ def create_app(
                 "result": result,
             }
 
+    def debug_image_path(capture, side, kind):
+        directory = output_root / capture.id
+        path = (directory / DEBUG_IMAGES[kind][1].format(side=side)).resolve()
+        if path.is_relative_to(directory) and path.is_file():
+            return path
+
+    @app.get("/scans/<scan_id>/diagnostics")
+    def scan_diagnostics(scan_id):
+        with lock:
+            scan = get_scan(scan_id)
+            if not scan.debug:
+                abort(404)
+            capture = scan.capture
+            events = list(scan.debug_events)
+            complete = scan.stage == "complete"
+            show_artifacts = scan.stage not in {"queued", "preprocessing"}
+        images = {side: [] for side in SIDES}
+        if capture is not None:
+            for side in SIDES:
+                images[side].append({
+                    "label": "Original photo",
+                    "url": url_for("scan_photo", scan_id=scan_id, side=side, version=capture.id),
+                })
+                if show_artifacts:
+                    for kind, (label, _) in DEBUG_IMAGES.items():
+                        if debug_image_path(capture, side, kind):
+                            images[side].append({
+                                "label": label,
+                                "url": url_for(
+                                    "scan_debug_image", scan_id=scan_id, version=capture.id,
+                                    side=side, kind=kind,
+                                ),
+                            })
+        return {"events": events, "images": images, "complete": complete}
+
+    @app.get("/scans/<scan_id>/diagnostics/<version>/<side>/<kind>.png")
+    def scan_debug_image(scan_id, version, side, kind):
+        if side not in SIDES or kind not in DEBUG_IMAGES:
+            abort(404)
+        with lock:
+            scan = get_scan(scan_id)
+            capture = scan.capture
+            if not scan.debug or capture is None or capture.id != version:
+                abort(404)
+            if scan.stage in {"queued", "preprocessing"}:
+                abort(404)
+            path = debug_image_path(capture, side, kind)
+        if path is None:
+            abort(404)
+        return send_file(path, mimetype="image/png")
+
     @app.post("/scans/<scan_id>/preview/<side>")
     def share_preview(scan_id, side):
         if side not in SIDES:
@@ -213,7 +312,10 @@ def create_app(
         try:
             photo = read_photo(request.files.get("preview"), max_pixels=1024**2)
         except ValueError:
-            return {"message": "Could not display this preview on the laptop."}, 422
+            message = "Could not display this preview on the laptop."
+            with lock:
+                scan.record("pairing", message, error=True, side=side)
+            return {"message": message}, 422
         if photo.extension != ".jpg":
             return {"message": "The preview must be JPEG."}, 422
         with lock:
@@ -254,12 +356,18 @@ def create_app(
         def set_stage(stage):
             with lock:
                 scan.stage = stage
+                scan.record(stage, STAGE_MESSAGES[stage])
 
         try:
             set_stage("preprocessing")
             result = grader(capture, checkpoint, output_root, set_stage)
         except GradingError as error:
             with lock:
+                if error.side_errors:
+                    for side, message in error.side_errors.items():
+                        scan.record(scan.stage, message, error=True, side=side)
+                else:
+                    scan.record(scan.stage, str(error), error=True)
                 scan.stage = "failed"
                 scan.message = str(error)
                 scan.error_title = error.title
@@ -268,6 +376,7 @@ def create_app(
         except Exception:
             app.logger.exception("Grading failed for capture %s", capture.id)
             with lock:
+                scan.record(scan.stage, "Grading stopped. Check the laptop log.", error=True)
                 scan.stage = "failed"
                 scan.message = (
                     "Grading stopped. Check the laptop log before starting a new scan."
@@ -276,6 +385,7 @@ def create_app(
             with lock:
                 scan.result = result
                 scan.stage = "complete"
+                scan.record("complete", STAGE_MESSAGES["complete"])
 
     @app.post("/scans/<scan_id>/grade")
     def request_grade(scan_id):
@@ -285,9 +395,11 @@ def create_app(
                 scan.stage = "queued"
                 scan.message = None
                 scan.error_title = None
+                scan.record("queued", "Retrying grading with the saved photos.")
                 executor.submit(run_grading, scan, scan.capture)
             elif scan.can_request_phone_grade():
                 scan.grade_request = uuid4().hex
+                scan.record("upload", "Requested the original photos from the phone.")
             else:
                 return {"message": "Wait until both sides are ready to grade."}, 409
         return "", 202
@@ -301,10 +413,14 @@ def create_app(
                 return {
                     "message": "This scan has changed. Check its current status."
                 }, 409
+            scan.record("upload", "Validating the submitted front and back photos.")
 
         source = request.form.get("source", "phone_raw")
         if source not in {"phone_raw", "phone_slab"}:
-            return {"message": "Choose whether the card is raw or in a PSA slab."}, 422
+            message = "Choose whether the card is raw or in a PSA slab."
+            with lock:
+                scan.record("upload", message, error=True)
+            return {"message": message}, 422
 
         photos, errors = {}, {}
         for side in SIDES:
@@ -313,8 +429,21 @@ def create_app(
             except ValueError as error:
                 errors[side] = str(error)
         if errors:
+            with lock:
+                for side, message in errors.items():
+                    scan.record("upload", message, error=True, side=side)
             return {"side_errors": errors}, 422
+        return queue_capture(scan_id, scan, attempt, photos, source=source)
 
+    @app.post("/scans/<scan_id>/preset")
+    def use_preset_card(scan_id):
+        scan = get_scan(scan_id)
+        if not scan.debug:
+            abort(404)
+        attempt = request.form.get("attempt", type=int)
+        return queue_capture(scan_id, scan, attempt, preset_card_photos(), preset=True)
+
+    def queue_capture(scan_id, scan, attempt, photos, *, source="phone_raw", preset=False):
         with lock:
             if not scan.accepts(attempt):
                 return {
@@ -322,17 +451,29 @@ def create_app(
                 }, 409
             previous_stage = scan.stage
             scan.stage = "saving"
+            if preset:
+                scan.record("upload", "Using the synthetic preset card pair.")
+            scan.record("saving", STAGE_MESSAGES["saving"])
 
         try:
-            capture = save_capture(capture_root, photos, source=source)
+            if preset:
+                capture = save_capture(
+                    output_root / "preset-captures", photos,
+                    source=source, provenance="debug_preset",
+                )
+            else:
+                capture = save_capture(capture_root, photos, source=source)
         except OSError:
             app.logger.exception("Could not save capture for scan %s", scan_id)
             with lock:
                 scan.stage = previous_stage
+                scan.record("saving", "The laptop could not save the photos. Check disk space.", error=True)
             return {
                 "message": "The laptop could not save the photos. Check disk space and retry."
             }, 500
 
+        if scan.debug:
+            capture = replace(capture, debug=True)
         with lock:
             scan.capture = capture
             scan.previews.clear()
@@ -341,6 +482,7 @@ def create_app(
             scan.grade_request = None
             scan.side_errors = {}
             scan.stage = "queued"
+            scan.record("queued", STAGE_MESSAGES["queued"])
         executor.submit(run_grading, scan, capture)
         return {"capture_id": capture.id}, 202
 

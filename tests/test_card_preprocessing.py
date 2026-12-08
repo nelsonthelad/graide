@@ -99,11 +99,14 @@ def test_illuminated_tray_preserves_the_card_or_requires_review(tmp_path, condit
     photo = tmp_path / "tray.png"
     Image.fromarray(cv2.warpPerspective(tray, perspective, (640, 750))).save(photo)
 
-    result = preprocess(tmp_path, photo, photo)
+    result = preprocess(tmp_path, photo, photo, debug=True)
     if condition != "clear":
         assert set(result["side_errors"]) == {"front", "back"}
         assert not list((tmp_path / "processed").glob("rectified-*.png"))
+        with Image.open(tmp_path / "processed" / "debug-front.tray.png") as detector_input:
+            assert detector_input.size == (480, 640)
         return
+    assert not list((tmp_path / "processed").glob("debug-*.png"))
     assert set(result["rectified_paths"]) == {"front", "back"}
     expected = cv2.perspectiveTransform(
         np.float32([[[56, 62], [423, 62], [423, 577], [56, 577]]]), perspective

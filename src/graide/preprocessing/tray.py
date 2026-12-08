@@ -13,8 +13,8 @@ MIN_CARD_FILL = 0.72
 MAX_CARD_FILL = 0.87
 
 
-def find_tray_card(image, order_quad):
-    """Return whether this is a tray and the measured and protected outlines."""
+def find_tray_card(image, order_quad, *, on_failure=None):
+    """Return tray detection and outlines, or report the normalized tray on a failed fit."""
     light = image.min(axis=2)
     rim = (light >= RIM_BRIGHTNESS).astype(np.uint8)
     rim = cv2.morphologyEx(rim, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
@@ -47,6 +47,8 @@ def find_tray_card(image, order_quad):
 
     outlines = _card_inside_tray(tray)
     if outlines is None:
+        if on_failure is not None:
+            on_failure(tray)
         return True, None
     measured, protected = cv2.perspectiveTransform(np.stack(outlines), to_image)
     return True, (measured, protected)
