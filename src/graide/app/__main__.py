@@ -13,7 +13,9 @@ def main():
         "--lan-url", help="Phone-facing origin, e.g. http://192.168.1.25:8000"
     )
     parser.add_argument(
-        "--checkpoint", type=Path, help="Path to the saved paired model"
+        "--checkpoint",
+        type=Path,
+        help="Saved model: paired ResNet (.pt) or grade model (.joblib)",
     )
     args = parser.parse_args()
     if args.lan_url:

@@ -76,18 +76,26 @@ def grade_capture(
         set_stage("checkpoint")
     if checkpoint is None or not checkpoint.is_file():
         raise GradingError(
-            "Start GrAIde with --checkpoint and the path to a saved paired model.",
+            "Start GrAIde with --checkpoint and the path to a saved model (.pt or .joblib).",
             title="Grading unavailable: model weights not found",
         )
 
     if not capture.debug:
         set_stage("grading")
     try:
-        load_model = _shared_function(
-            "graide.models",
-            "load_paired_model",
-            "Paired inference is unavailable. Install the shared GrAIde model pipeline.",
-        )
+        if checkpoint.suffix == ".joblib":
+            # Grade model: corner features and PSA's centering rules, with an evidence image.
+            load_model = _shared_function(
+                "graide.features.model",
+                "load_grade_model",
+                "Measurement grading is unavailable. Install the shared GrAIde pipeline.",
+            )
+        else:
+            load_model = _shared_function(
+                "graide.models",
+                "load_paired_model",
+                "Paired inference is unavailable. Install the shared GrAIde model pipeline.",
+            )
         predict = load_model(checkpoint, device="cpu")
     except ModuleNotFoundError as exc:
         if exc.name not in {"torch", "torchvision"}:
