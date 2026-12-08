@@ -41,3 +41,9 @@ __pycache__/
 !/results/predictions/.gitkeep
 /results/visualizations/*
 !/results/visualizations/.gitkeep
+
+# Trained models we demo and report on are committed (see models/trained/README.md).
+!/models/trained/README.md
+!/models/trained/grade-v3.joblib
+!/models/trained/forest-v1.joblib
+!/models/trained/resnet18-pilot-v1/
