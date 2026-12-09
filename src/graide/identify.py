@@ -5,12 +5,9 @@ collector number ("020/191") in the bottom strip: bottom left on modern cards,
 and at the end of the copyright line, bottom right, on older ones. Each strip
 is read with RapidOCR, an OCR engine whose models ship inside its pip package.
 
-The guess fills in the price box in the demo; the user can correct it. OCR is
-optional, so it is not in pyproject.toml yet; install it with
-
-    pip install rapidocr onnxruntime
-
-Without it, ``identify`` returns ``None`` and the price box starts empty.
+The guess fills in the price box in the demo, and the user can correct it.
+If the OCR packages are missing, ``identify`` returns ``None`` and the price
+box starts empty.
 
     python -m graide.identify data/interim/<run>/<capture>/rectified-front.png
 """
