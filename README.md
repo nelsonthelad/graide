@@ -55,22 +55,43 @@ curl -LsSf https://astral.sh/uv/0.10.12/install.sh | sh
 ```
 
 If `uv` is unavailable after installation, reopen the terminal. From the
-repository root, run the following commands. `uv sync` installs the locked CPU
-dependencies in `venv/` and downloads Python 3.12 if needed.
+repository root, build the locked development environment and start the demo.
+The build installs CPU dependencies in `venv/` and downloads Python 3.12 if
+needed. Use `./graide build --cuda` for an x86-64 Linux CUDA environment.
 
 ```sh
-export UV_PROJECT_ENVIRONMENT=venv
-uv sync --locked --extra cpu
-uv run --no-sync python -m graide.app
+./graide build
+./graide run
 ```
 
 Open `http://localhost:8000`, select **Start a scan**, and use **Upload from
 this device** to submit front and back photos. Press `Ctrl+C` in the terminal
 to stop the server.
 
-The upload flow works without model weights. To enable grade predictions when
-the paired model pipeline is installed, add `--checkpoint` followed by the path
-to your saved paired model.
+The demo uses the bundled `grade-v3` checkpoint by default. Pass `--checkpoint`
+with a saved `.joblib` or `.pt` model to try a different model, or use
+`./graide run --capture-only` to test uploads without grading. The corner model
+may download pretrained ResNet-18 weights on first use.
+
+### Use the development CLI
+
+Run `./graide` in a terminal for the interactive menu. For repeat runs, use
+the commands directly.
+
+```sh
+./graide grade --front front.jpg --back back.jpg
+./graide grade --front front.jpg --back back.jpg --source phone_slab --checkpoint models/trained/forest-v1.joblib
+./graide train grade-v3 --help
+./graide train forest --help
+./graide train paired-resnet18 --help
+```
+
+Terminal grading prints the estimate, class probabilities, and any explanations.
+It saves evidence and other grading artifacts under `results/predictions/cli/`
+unless you pass `--output-dir`. Training uses a manifest and preprocessing
+summary. See the [model rebuild instructions](models/trained/README.md#rebuilding)
+for dataset preparation. `./graide run --help` and `./graide grade --help` list
+the other flags.
 
 ### Scan from a phone
 
@@ -81,7 +102,7 @@ with `ip -4 address` on Linux, or with `ipconfig` in Windows PowerShell. Replace
 terminal.
 
 ```sh
-uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000 --lan-url http://192.168.1.25:8000
+./graide run --host 0.0.0.0 --port 8000 --lan-url http://192.168.1.25:8000
 ```
 
 On Windows, run the server command in Ubuntu and use the Windows Wi-Fi address
