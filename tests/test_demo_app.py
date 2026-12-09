@@ -15,10 +15,10 @@ from graide.app import create_app
 from graide.app import web as web_module
 
 
-def image_bytes(format="JPEG"):
+def image_bytes(format="JPEG", *, color=(40, 130, 230)):
     buffer = BytesIO()
     photo = Image.new("RGB", (240, 300), (15, 15, 15))
-    photo.paste((40, 130, 230), (40, 38, 200, 262))
+    photo.paste(color, (40, 38, 200, 262))
     photo.save(buffer, format)
     return buffer.getvalue()
 
@@ -217,6 +217,46 @@ def test_pair_validation_is_side_specific(demo, invalid, message):
     assert not originals.exists()
 
 
+@pytest.mark.parametrize("from_phone", [False, True], ids=["desktop", "phone"])
+def test_duplicate_photo_is_rejected_before_saving(demo, from_phone):
+    app, originals, outputs, _ = demo
+    laptop, phone = app.test_client(), app.test_client()
+    scan = start_scan(laptop)
+    client = laptop
+    if from_phone:
+        phone_path = scan.replace("/scans/", "/capture/")
+        assert phone.get(phone_path).status_code == 200
+        assert phone.get(phone_path + "/status").json["phone_connected"]
+        client = phone
+
+    front = image_bytes()
+    response = client.post(
+        scan + "/photos",
+        data={
+            "attempt": "0",
+            "front": (BytesIO(front), "front.jpg"),
+            "back": (BytesIO(front), "renamed.jpg"),
+        },
+    )
+    assert response.status_code == 422
+    assert response.json["side_errors"] == {
+        "back": "This is the same photo as the front. Choose a photo of the back."
+    }
+    state = laptop.get(scan + "/status").json
+    assert state["stage"] == "waiting"
+    assert state["attempt"] == 0
+    assert not originals.exists()
+    assert not outputs.exists()
+
+    back = image_bytes(color=(230, 130, 40))
+    accepted = upload(client, scan, front, back)
+    assert accepted.status_code == 202
+    capture_id = accepted.json["capture_id"]
+    assert (originals / capture_id / "front.jpg").read_bytes() == front
+    assert (originals / capture_id / "back.jpg").read_bytes() == back
+    assert "model weights not found" in finished(laptop, scan)["error_title"]
+
+
 def test_image_dimensions_and_request_limit(demo, monkeypatch):
     app, originals, _, _ = demo
     client = app.test_client()
@@ -282,7 +322,7 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
     monkeypatch.setattr(graide.models, "load_paired_model", load_model, raising=False)
     laptop, phone = app.test_client(), app.test_client()
     scan = start_scan(laptop)
-    assert upload(phone, scan, front, front).status_code == 202
+    assert upload(phone, scan, front, image_bytes(color=(230, 130, 40))).status_code == 202
     rejected = finished(laptop, scan)
     assert rejected["side_errors"] == {"back": "The card boundary was unclear."}
     assert upload(phone, scan, front, back, attempt=0).status_code == 409
@@ -328,7 +368,8 @@ def test_preprocessing_requests_retake_before_checkpoint_check(demo):
     capture_id = state["capture_id"]
     assert (originals / capture_id / "back.png").read_bytes() == back
     assert (outputs / capture_id / "rectified-front.png").is_file()
-    assert upload(client, scan, front, image_bytes(), attempt=state["attempt"]).status_code == 202
+    replacement = image_bytes(color=(230, 130, 40))
+    assert upload(client, scan, front, replacement, attempt=state["attempt"]).status_code == 202
     assert "model weights not found" in finished(client, scan)["error_title"]
 
 
@@ -388,7 +429,8 @@ def test_debug_scan_shows_validation_crop_failure_and_retake(demo, monkeypatch):
     assert laptop.get(previous_edge.replace(scan, off_scan, 1)).status_code == 404
     assert laptop.get(previous_edge.replace("edges.png", "arbitrary.png")).status_code == 404
 
-    assert upload(phone, scan, front, front, attempt=rejected["attempt"]).status_code == 202
+    replacement = image_bytes(color=(230, 130, 40))
+    assert upload(phone, scan, front, replacement, attempt=rejected["attempt"]).status_code == 202
     final = finished(laptop, scan)
     debug = laptop.get(diagnostics).json
     assert final["stage"] == "complete"
@@ -417,7 +459,7 @@ def test_debug_identifies_checkpoint_failures(demo, monkeypatch, missing):
         monkeypatch.setattr(graide.models, "load_paired_model", incompatible)
     client = app.test_client()
     scan = start_scan(client, debug=True)
-    assert upload(client, scan, image_bytes(), image_bytes()).status_code == 202
+    assert upload(client, scan, image_bytes(), image_bytes(color=(230, 130, 40))).status_code == 202
     assert finished(client, scan)["stage"] == "failed"
     debug = client.get(scan + "/diagnostics").json
     last_event = debug["events"][-1]

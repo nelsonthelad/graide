@@ -488,6 +488,8 @@ def create_app(
                 photos[side] = read_photo(request.files.get(side))
             except ValueError as error:
                 errors[side] = str(error)
+        if not errors and photos["front"].content == photos["back"].content:
+            errors["back"] = "This is the same photo as the front. Choose a photo of the back."
         if errors:
             with lock:
                 for side, message in errors.items():

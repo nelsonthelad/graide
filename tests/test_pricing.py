@@ -217,7 +217,8 @@ def test_app_price_route_uses_the_predicted_grade(tmp_path, monkeypatch):
         client = app.test_client()
         scan = start_scan(client)
         assert client.post(scan + "/prices", json={"card": "x"}).status_code == 409
-        assert upload(client, scan, image_bytes(), image_bytes()).status_code == 202
+        back = image_bytes(color=(230, 130, 40))
+        assert upload(client, scan, image_bytes(), back).status_code == 202
         assert finished(client, scan)["stage"] == "complete"
         body = client.post(scan + "/prices", json={"card": "charizard base set 4"}).json
         assert [row["grade"] for row in body["grades"]] == [8, 9, 10]
