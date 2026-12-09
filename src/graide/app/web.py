@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
+from time import monotonic
 from uuid import uuid4
 
 import cv2
@@ -45,6 +46,7 @@ ANNOTATION_MIME_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
 }
+PHONE_TIMEOUT_SECONDS = 8
 DEBUG_STEPS = {
     "pairing": "Phone pairing",
     "upload": "Photo upload",
@@ -69,7 +71,7 @@ class Scan:
     attempt: int = 0
     capture: Capture | None = None
     previews: dict[str, tuple[str, bytes]] = field(default_factory=dict)
-    phone_connected: bool = False
+    phone_seen_at: float | None = None
     grade_request: str | None = None
     message: str | None = None
     error_title: str | None = None
@@ -92,6 +94,13 @@ class Scan:
         return self.attempt == attempt and (
             self.stage == "waiting"
             or (self.stage == "failed" and bool(self.side_errors))
+        )
+
+    @property
+    def phone_connected(self) -> bool:
+        return (
+            self.phone_seen_at is not None
+            and monotonic() - self.phone_seen_at < PHONE_TIMEOUT_SECONDS
         )
 
     def can_request_phone_grade(self) -> bool:
@@ -185,9 +194,9 @@ def create_app(
     def capture_page(scan_id):
         with lock:
             scan = get_scan(scan_id)
-            if not scan.phone_connected:
-                scan.record("pairing", "Phone connected.")
-                scan.phone_connected = True
+            if scan.accepts(scan.attempt):
+                scan.previews.clear()
+                scan.grade_request = None
         return render_template(
             "scan.html",
             scan_id=scan_id,
@@ -205,10 +214,20 @@ def create_app(
         _, png = cv2.imencode(".png", image)
         return Response(png.tobytes(), mimetype="image/png")
 
+    @app.get("/capture/<scan_id>/status")
+    def phone_scan_status(scan_id):
+        return scan_status(scan_id, from_phone=True)
+
     @app.get("/scans/<scan_id>/status")
-    def scan_status(scan_id):
+    def scan_status(scan_id, *, from_phone=False):
         with lock:
             scan = get_scan(scan_id)
+            if from_phone:
+                if not scan.phone_connected:
+                    scan.grade_request = None
+                    scan.record("pairing", "Phone connected.")
+                scan.phone_seen_at = monotonic()
+            phone_connected = scan.phone_connected
             result = None
             if scan.result is not None:
                 result = {
@@ -224,7 +243,7 @@ def create_app(
             photo_urls = {
                 side: url_for("scan_photo", scan_id=scan_id, side=side, version=version)
                 for side, (version, _) in scan.previews.items()
-            }
+            } if phone_connected else {}
             if scan.capture:
                 for side in SIDES:
                     photo_urls.setdefault(
@@ -242,8 +261,8 @@ def create_app(
                 or STAGE_MESSAGES[scan.stage],
                 "attempt": scan.attempt,
                 "capture_id": scan.capture.id if scan.capture else None,
-                "phone_connected": scan.phone_connected,
-                "grade_request": scan.grade_request,
+                "phone_connected": phone_connected,
+                "grade_request": scan.grade_request if phone_connected else None,
                 "phone_grade_ready": scan.can_request_phone_grade(),
                 "error_title": scan.error_title,
                 "photos": photo_urls,

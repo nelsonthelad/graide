@@ -349,7 +349,9 @@ function renderScan(scan) {
     desktopGrade.hidden = !(showRetry || showPhoneGrade);
     desktopGrade.disabled = sendingGrade || (!showRetry && !scan.phone_grade_ready);
     desktopGrade.textContent = showRetry ? "Retry grading" : "Grade card";
-    if (!acceptingPhotos) showText(gradeMessage, "");
+    if (!acceptingPhotos || (currentScan?.phone_connected && !phonePaired)) {
+      showText(gradeMessage, "");
+    }
   }
   if (scanPhotos) {
     scanPhotos.hidden = !(phonePaired || saved || Object.keys(scan.photos).length);

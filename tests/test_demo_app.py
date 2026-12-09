@@ -12,6 +12,7 @@ import graide.models
 import graide.preprocessing
 from graide.app import capture as capture_module
 from graide.app import create_app
+from graide.app import web as web_module
 
 
 def image_bytes(format="JPEG"):
@@ -110,7 +111,9 @@ def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
     scan = start_scan(laptop)
     assert b"Front card photo" in laptop.get(scan).data
     assert not laptop.get(scan + "/status").json["phone_connected"]
-    assert phone.get("/capture/" + scan.rsplit("/", 1)[-1]).status_code == 200
+    phone_path = scan.replace("/scans/", "/capture/")
+    assert f'data-status="{phone_path}/status"'.encode() in phone.get(phone_path).data
+    assert phone.get(phone_path + "/status").json["phone_connected"]
     assert laptop.get(scan + "/status").json["phone_connected"]
     assert laptop.post(scan + "/grade").status_code == 409
 
@@ -131,7 +134,7 @@ def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
     assert preview("back", front).status_code == 204
     assert set(laptop.get(scan + "/status").json["photos"]) == {"front", "back"}
     assert laptop.post(scan + "/grade").status_code == 202
-    assert phone.get(scan + "/status").json["grade_request"]
+    assert phone.get(phone_path + "/status").json["grade_request"]
     assert not originals.exists()
 
     assert upload(phone, scan, front, back).status_code == 202
@@ -146,6 +149,50 @@ def test_live_photos_and_saved_pair_are_visible_on_laptop(demo):
     retried = finished(laptop, scan)
     assert retried["capture_id"] == state["capture_id"]
     assert len(list(originals.iterdir())) == 1
+
+
+def test_phone_pairing_expires_and_recovers(demo, monkeypatch):
+    app, _, _, _ = demo
+    laptop, phone = app.test_client(), app.test_client()
+    now = 100.0
+    monkeypatch.setattr(web_module, "monotonic", lambda: now)
+    scan = start_scan(laptop)
+    phone_path = scan.replace("/scans/", "/capture/")
+    timeout = web_module.PHONE_TIMEOUT_SECONDS
+
+    assert phone.get(phone_path).status_code == 200
+    assert not laptop.get(scan + "/status").json["phone_connected"]
+    assert phone.get(phone_path + "/status").json["phone_connected"]
+    for side in ("front", "back"):
+        response = phone.post(
+            scan + f"/preview/{side}",
+            data={"attempt": "0", "preview": (BytesIO(image_bytes()), "preview.jpg")},
+        )
+        assert response.status_code == 204
+    assert laptop.post(scan + "/grade").status_code == 202
+
+    now += timeout - 1
+    assert phone.get(phone_path + "/status").json["grade_request"]
+    now += timeout - 1
+    assert laptop.get(scan + "/status").json["phone_grade_ready"]
+    now += 1
+    disconnected = laptop.get(scan + "/status").json
+    assert not disconnected["phone_connected"]
+    assert not disconnected["phone_grade_ready"]
+    assert not disconnected["photos"]
+    assert disconnected["grade_request"] is None
+    assert laptop.post(scan + "/grade").status_code == 409
+
+    reconnected = phone.get(phone_path + "/status").json
+    assert reconnected["phone_connected"]
+    assert reconnected["phone_grade_ready"]
+    assert reconnected["grade_request"] is None
+
+    assert phone.get(phone_path).status_code == 200
+    reloaded = phone.get(phone_path + "/status").json
+    assert reloaded["phone_connected"]
+    assert not reloaded["phone_grade_ready"]
+    assert not reloaded["photos"]
 
 
 @pytest.mark.parametrize(
@@ -305,8 +352,9 @@ def test_debug_scan_shows_validation_crop_failure_and_retake(demo, monkeypatch):
     assert b'type="hidden" name="debug" value="1"' in laptop.get(scan).data
     assert b'id="debug-panel"' not in laptop.get(off_scan).data
     assert laptop.get(off_scan + "/diagnostics").status_code == 404
-    assert b'id="debug-panel"' not in phone.get(scan.replace("/scans/", "/capture/")).data
-    assert "events" not in phone.get(scan + "/status").json
+    phone_path = scan.replace("/scans/", "/capture/")
+    assert b'id="debug-panel"' not in phone.get(phone_path).data
+    assert "events" not in phone.get(phone_path + "/status").json
 
     diagnostics = scan + "/diagnostics"
     front = image_bytes()

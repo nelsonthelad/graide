@@ -3,7 +3,7 @@
 {% block title %}{{ 'Capture photos' if is_phone else 'Card scan' }}{% endblock %}
 {% block content %}
 <div id="scan" class="{{ 'phone-scan' if is_phone else 'desktop-scan' }}"
-     data-status="{{ url_for('scan_status', scan_id=scan_id) }}"
+     data-status="{{ url_for('phone_scan_status' if is_phone else 'scan_status', scan_id=scan_id) }}"
      data-upload="{{ url_for('upload_pair', scan_id=scan_id) }}"
      data-grade="{{ url_for('request_grade', scan_id=scan_id) }}"
      data-prices="{{ url_for('card_prices', scan_id=scan_id) }}"
