@@ -6,6 +6,7 @@ import pytest
 
 from graide import cli
 from graide.app import __main__ as app_command
+from graide.app import lan
 from graide.app.capture import SIDES, preset_card_photos
 from graide.app.grading import GradingError
 
@@ -51,6 +52,58 @@ def test_run_passes_checkpoint_and_server_options(monkeypatch, options, checkpoi
         )
         == 0
     )
+
+
+@pytest.mark.parametrize(
+    ("address", "host", "lan_url"),
+    [
+        ("192.168.1.25", "0.0.0.0", "http://192.168.1.25:8123"),
+        (None, "127.0.0.1", None),
+    ],
+)
+def test_run_sets_phone_origin_when_lan_available(monkeypatch, address, host, lan_url):
+    class Demo:
+        def run(self, **kwargs):
+            assert kwargs["host"] == host
+            assert kwargs["port"] == 8123
+
+    def create_app(**kwargs):
+        assert kwargs["lan_url"] == lan_url
+        return Demo()
+
+    monkeypatch.setattr(app_command, "find_lan_address", lambda: address)
+    monkeypatch.setattr(app_command, "create_app", create_app)
+    assert cli.main(["run", "--port", "8123"]) == 0
+
+
+def test_macos_lan_address_ignores_vpn_and_inactive_adapters(monkeypatch):
+    monkeypatch.setattr(lan.sys, "platform", "darwin")
+    output = (
+        "utun0: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280\n"
+        "\tinet 10.0.0.1 netmask 0xffffff00\n"
+        "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        "\tinet 192.168.1.25 netmask 0xffffff00\n"
+        "\tstatus: active\n"
+        "en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        "\tinet 192.168.2.25 netmask 0xffffff00\n"
+        "\tstatus: inactive\n"
+    )
+    monkeypatch.setattr(lan, "network_output", lambda *args: output)
+    assert lan.find_lan_address() == "192.168.1.25"
+
+
+def test_linux_lan_address_prefers_wifi_and_skips_wsl_nat(monkeypatch):
+    monkeypatch.setattr(lan.sys, "platform", "linux")
+    monkeypatch.setattr(lan.platform, "release", lambda: "6.12.0")
+    output = (
+        "2: eth0    inet 192.168.1.25/24 brd 192.168.1.255 scope global eth0\n"
+        "3: wlp1s0    inet 192.168.2.25/24 brd 192.168.2.255 scope global wlp1s0\n"
+    )
+    monkeypatch.setattr(lan, "network_output", lambda *args: output)
+    assert lan.find_lan_address() == "192.168.2.25"
+
+    monkeypatch.setattr(lan.platform, "release", lambda: "6.6.0-microsoft-standard")
+    assert lan.find_lan_address() is None
 
 
 def test_grade_reports_preprocessing_failure_by_side(tmp_path, monkeypatch, capsys):

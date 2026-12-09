@@ -115,6 +115,7 @@ def main(argv=None) -> int:
                 args.arguments,
                 default_checkpoint=DEFAULT_CHECKPOINT,
                 prog="./graide run",
+                auto_lan=True,
             )
             return 0
         return grade(args.arguments)

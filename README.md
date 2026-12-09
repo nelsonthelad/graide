@@ -95,11 +95,19 @@ the other flags.
 
 ### Scan from a phone
 
-Connect the computer and phone to the same trusted Wi-Fi. Find the computer's
-Wi-Fi IPv4 address in macOS Wi-Fi settings under **Details** and **TCP/IP**,
-with `ip -4 address` on Linux, or with `ipconfig` in Windows PowerShell. Replace
-`192.168.1.25` below with that address and restart the server from the same
-terminal.
+Connect the computer and phone to the same trusted Wi-Fi and run `./graide run`.
+On macOS and native Linux, the launcher detects the computer's LAN address at
+startup and uses it in the scan QR code. On the computer, open
+`http://localhost:8000` and select **Start a scan**. Scan the QR code with the
+phone camera and submit the **Front** and **Back** photos. The computer updates
+automatically. Scan the new QR code when starting another scan.
+
+Restart GrAIde after switching networks so it picks up the new address. To run
+the demo for desktop uploads only, use `./graide run --host 127.0.0.1`.
+
+If the launcher cannot detect the right address, find it in macOS Wi-Fi
+settings under **Details** and **TCP/IP**, with `ip -4 address` on Linux, or
+with `ipconfig` in Windows PowerShell. Substitute that address here.
 
 ```sh
 ./graide run --host 0.0.0.0 --port 8000 --lan-url http://192.168.1.25:8000
@@ -109,10 +117,9 @@ On Windows, run the server command in Ubuntu and use the Windows Wi-Fi address
 for `--lan-url`. WSL 2's default NAT setup can require port forwarding for the
 phone to reach the server. See the [WSL phone access instructions](docs/design/demo.md#access-the-demo-from-a-phone-when-the-server-runs-in-wsl).
 
-On the computer, open `http://localhost:8000` and select **Start a scan**. Scan
-the QR code with the phone camera and submit the **Front** and **Back** photos.
-The computer updates automatically. See the [demo runbook](docs/design/demo.md)
-for connectivity checks and rehearsal steps.
+If the phone cannot open the QR link, try the phone access URL printed at
+startup. See the [demo runbook](docs/design/demo.md) for connectivity checks
+and rehearsal steps.
 
 ## Contributor commands
 

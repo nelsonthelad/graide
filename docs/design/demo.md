@@ -7,26 +7,22 @@ macOS or Linux x86-64 with the repository's locked CPU setup. Put the phone and
 laptop on the same trusted Wi-Fi and run the server from the repository root.
 
 ```sh
-export UV_PROJECT_ENVIRONMENT=venv
-uv sync --locked --extra cpu
-uv run --no-sync python -m graide.app --host 0.0.0.0 --port 8000
+./graide build
+./graide run
 ```
 
-For grading, append `--checkpoint models/trained/<paired-model-file>` to the
-launch command with your actual local checkpoint. The upload flow runs without
-weights and confirms the saved capture ID before reporting that weights are
-unavailable. Scan links and live status expire when the server stops. The
-photos already saved remain on disk.
+Grading uses the bundled `grade-v3` checkpoint. To use a different model, pass
+`--checkpoint` with your local checkpoint path. For an upload-only rehearsal,
+pass `--capture-only`. Scan links and live status expire when the server stops.
+The photos already saved remain on disk.
 
-Find the laptop's Wi-Fi IPv4 address in macOS Wi-Fi settings under **Details**
-and **TCP/IP**, or with `ip -4 address` on Linux. Open
-`http://<laptop-LAN-IP>:8000/` in both browsers. If the phone cannot load the
-home page, confirm the address and port, allow incoming connections to port
-8000 on the laptop, and check whether the network isolates devices on guest
-Wi-Fi. A phone hotspot or another shared network can serve as a fallback.
-If presenting from `localhost` on the laptop, pass
-`--lan-url http://<laptop-LAN-IP>:8000` so the generated QR code uses the Wi-Fi
-address.
+On macOS and native Linux, open `http://localhost:8000` on the laptop and start
+a scan. The QR code uses the LAN address detected at startup. If the phone
+cannot open the link, test the phone access URL printed by the launcher. Check
+the laptop firewall and whether guest Wi-Fi isolates devices. A phone hotspot
+or another shared network can serve as a fallback. Restart the launcher after
+switching networks. To specify a different address, follow the
+[manual network setup](../../README.md#scan-from-a-phone).
 
 ### Access the demo from a phone when the server runs in WSL
 
