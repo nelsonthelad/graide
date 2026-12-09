@@ -1,4 +1,3 @@
-{% from "icons.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,21 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · GrAIde</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pokedex.css') }}">
 </head>
 <body>
+  <div class="dex-shell">
   <header class="site-header">
     <div class="topbar">
-      <a href="{{ url_for('home') }}">Gr<span>AI</span>de</a>
-      {% block header_actions %}
-      {% if not is_phone %}
-      <div id="connection" class="connection" role="status">
-        {{ icon('phone', 16) }}
-        <span id="connection-label">No phone connected</span>
+      <div class="dex-sensors" aria-hidden="true">
+        <span class="dex-lens"></span>
+        <span class="dex-leds"><i></i><i></i><i></i></span>
       </div>
-      {% endif %}
+      <a class="brand" href="{{ url_for('home') }}">GrAIde</a>
+      {% block header_actions %}
+      <div id="connection" class="connection" role="status">
+        <span class="connection-led" aria-hidden="true"></span>
+        <span id="connection-label">Phone: off</span>
+      </div>
       {% endblock %}
     </div>
   </header>
   <main class="{% block main_class %}{% endblock %}">{% block content %}{% endblock %}</main>
+  <div class="dex-controls" aria-hidden="true">
+    <span class="dex-dpad"></span>
+    <div class="dex-buttons"><span>B</span><span>A</span></div>
+    <span class="dex-speaker"></span>
+  </div>
+  </div>
 </body>
 </html>

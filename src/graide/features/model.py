@@ -325,7 +325,7 @@ def load_grade_model(path: Path, device: str = "cpu"):
             "criteria": criteria,
             "annotations": [
                 {
-                    "caption": "Corner scores (circles), measured borders (blue), card edge (green) and pale "
+                    "caption": "Front (left) and back (right). Corner scores (circles), measured borders (blue), card edge (green) and pale "
                     "spots (red)",
                     "path": evidence,
                 }

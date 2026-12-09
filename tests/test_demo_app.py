@@ -384,6 +384,10 @@ def test_debug_scan_shows_validation_crop_failure_and_retake(demo, monkeypatch):
     )
     laptop, phone = app.test_client(), app.test_client()
     home = laptop.get("/").data
+    assert b'id="debug-toggle"' not in home
+    assert b'name="debug" id="debug-value" value="0"' in home
+    assert b'id="debug-toggle"' not in laptop.get("/?debug=0").data
+    home = laptop.get("/?debug=1").data
     assert b'id="debug-toggle" class="secondary" aria-pressed="false"' in home
     assert b'name="debug" id="debug-value" value="0"' in home
     scan = start_scan(laptop, debug=True)

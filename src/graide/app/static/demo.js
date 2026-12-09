@@ -1,6 +1,7 @@
 const scanPage = document.querySelector("#scan");
 const isPhone = scanPage.dataset.phone === "true";
 const banner = document.querySelector("#scan-status");
+const scanAnimation = document.querySelector("#scan-animation");
 const statusTitle = document.querySelector("#status-title");
 const statusLine = document.querySelector("#status");
 const captureId = document.querySelector("#capture-id");
@@ -34,6 +35,7 @@ const sideControls = new Map(
       url: null,
       image: field.querySelector("img"),
       placeholder: field.querySelector(".placeholder"),
+      placeholderLabel: field.querySelector(".placeholder-label"),
       label: field.querySelector(".selection"),
       error: field.querySelector(".side-error"),
       inputs: field.querySelectorAll("input"),
@@ -67,7 +69,8 @@ function updateSelection(control, file) {
     control.image.removeAttribute("src");
     showText(control.label, "");
   }
-  showText(control.placeholder, file ? "" : "No photo selected");
+  control.placeholder.hidden = Boolean(file);
+  control.placeholderLabel.textContent = "No photo selected";
   showText(control.error, "");
 }
 
@@ -121,7 +124,8 @@ for (const control of sideControls.values()) {
   }
   control.image.addEventListener("error", () => {
     control.image.hidden = true;
-    showText(control.placeholder, "Preview unavailable");
+    control.placeholderLabel.textContent = "Preview unavailable";
+    control.placeholder.hidden = false;
   });
 }
 
@@ -256,11 +260,11 @@ function startDiagnostics(panel) {
 
       const imageSnapshot = JSON.stringify(images);
       if (imageSnapshot !== previousImages) {
-        gallery.replaceChildren(...Object.entries(images).filter(([, items]) => items.length).map(([side, items]) => {
+        gallery.replaceChildren(...["front", "back"].filter((side) => images[side]?.length).map((side) => {
           const group = document.createElement("section");
           const figures = document.createElement("div");
           figures.className = "debug-figures";
-          for (const { label, url } of items) {
+          for (const { label, url } of images[side]) {
             const image = document.createElement("img");
             image.src = url;
             image.alt = `${sideName(side)} · ${label}`;
@@ -293,10 +297,11 @@ function renderResult(result) {
   const probabilities = document.querySelector("#probabilities");
   const criteria = document.querySelector("#criteria");
   const annotations = document.querySelector("#annotations");
-  document.querySelector("#grade").textContent = result.grade;
+  document.querySelector("#grade").textContent = `PSA ${result.grade}${result.grade === "9" ? " · Mint" : ""}`;
 
   for (const { label, value } of result.probabilities) {
     const row = document.createElement("li");
+    row.classList.toggle("predicted", label === result.grade);
     const meter = document.createElement("meter");
     meter.max = 1;
     meter.value = value;
@@ -307,13 +312,29 @@ function renderResult(result) {
   for (const explanation of result.criteria) {
     criteria.append(textElement("li", explanation));
   }
+  const readouts = document.querySelector("#evidence-readouts");
+  for (const row of readouts.children) {
+    const label = row.dataset.criterion;
+    const available = result.criteria.some((line) => {
+      const prefix = line.toLowerCase();
+      return prefix.startsWith(label + ":") || prefix.startsWith(label + ",");
+    });
+    row.hidden = !available;
+  }
+  readouts.hidden = !readouts.querySelector("li:not([hidden])");
   criteria.hidden = result.criteria.length === 0;
   for (const { caption, url } of result.annotations) {
     const figure = document.createElement("figure");
     const image = document.createElement("img");
     image.alt = caption;
     image.src = url;
-    figure.append(image, textElement("figcaption", caption));
+    const fullSize = textElement("a", "View full-size evidence");
+    fullSize.className = "evidence-link";
+    fullSize.href = url;
+    fullSize.target = "_blank";
+    fullSize.rel = "noopener";
+    fullSize.setAttribute("aria-label", `View full-size evidence: ${caption} (opens in a new tab)`);
+    figure.append(image, textElement("figcaption", caption), fullSize);
     annotations.append(figure);
   }
   document.querySelector("#evidence").hidden = !criteria.children.length && !annotations.children.length;
@@ -322,21 +343,21 @@ function renderResult(result) {
 }
 
 function renderScan(scan) {
+  scanAnimation.hidden = !["saving", "queued", "preprocessing", "checkpoint", "grading"].includes(scan.stage);
+  banner.hidden = scan.stage === "waiting";
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
+  scanPage.classList.toggle("choosing-local", !isPhone && choosingOnDesktop && acceptingPhotos);
   if (debugPreset) debugPreset.disabled = !acceptingPhotos || uploading || requestingPreset;
-  const waitingForPhone = !isPhone && scan.stage === "waiting" && !choosingOnDesktop;
   const phonePaired = scan.phone_connected;
   const saved = scan.capture_id;
   const showRetry = scan.stage === "failed" && saved && !retake;
   const showPhoneGrade = phonePaired && acceptingPhotos && !choosingOnDesktop;
   banner.dataset.tone = scan.stage === "failed" ? "warning"
-    : scan.stage === "complete" || (scan.stage === "waiting" && phonePaired) ? "connected"
+    : scan.stage === "complete" ? "connected"
     : scan.stage === "waiting" ? "waiting" : "working";
   showText(statusTitle, scan.error_title || (showRetry ? "Grading unavailable" : ""));
-  showText(statusLine, waitingForPhone
-    ? phonePaired ? "Phone connected. Take the front and back photos." : "Waiting for your phone to connect"
-    : scan.message);
+  showText(statusLine, scanAnimation.hidden ? scan.message : "");
   showText(captureId, saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
   captureId.title = saved || "";
   footer.hidden = !(saved || showPhoneGrade);
@@ -344,7 +365,9 @@ function renderScan(scan) {
   form.hidden = !acceptingPhotos || (!isPhone && !choosingOnDesktop);
   if (connection) {
     connection.classList.toggle("connected", phonePaired);
-    showText(connectionLabel, phonePaired ? "Phone connected" : "No phone connected");
+    showText(connectionLabel, phonePaired ? "Phone: on" : "Phone: off");
+  }
+  if (!isPhone) {
     waitingTools.hidden = !acceptingPhotos || (phonePaired && !choosingOnDesktop);
     desktopGrade.hidden = !(showRetry || showPhoneGrade);
     desktopGrade.disabled = sendingGrade || (!showRetry && !scan.phone_grade_ready);
@@ -395,6 +418,8 @@ async function poll() {
   try {
     const response = await fetch(scanPage.dataset.status);
     if (response.status === 404) {
+      scanAnimation.hidden = true;
+      banner.hidden = false;
       form.hidden = true;
       if (debugPreset) debugPreset.disabled = true;
       if (waitingTools) waitingTools.hidden = true;
@@ -408,7 +433,9 @@ async function poll() {
     if (!response.ok) throw new Error("Status unavailable");
     renderScan(await response.json());
   } catch {
-    showText(statusLine, "Connection interrupted. Keep this page open while GrAIde reconnects.");
+    scanAnimation.hidden = true;
+    banner.hidden = false;
+    showText(statusLine, "Reconnecting…");
   }
   if (currentScan?.stage !== "complete") window.setTimeout(poll, 900);
 }
@@ -546,11 +573,12 @@ async function identifyCard() {
     const response = await fetch(scanPage.dataset.identify);
     const body = await response.json();
     if (input.value.trim()) return;
-    if (!response.ok || !body.card) {
+    const query = body.card?.query?.trim() || body.card?.name?.trim();
+    if (!response.ok || !query) {
       showText(priceMessage, "Couldn't read the card. Type its name and number.");
       return;
     }
-    input.value = body.card.query;
+    input.value = query;
     await lookUpPrices();
   } catch {
     showText(priceMessage, "Couldn't read the card. Type its name and number.");

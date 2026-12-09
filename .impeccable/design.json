@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T13:21:20.264Z",
+  "title": "Design System: GrAIde",
+  "extensions": {
+    "colorMeta": {
+      "shell-red": {
+        "role": "primary",
+        "displayName": "Shell red",
+        "tonalRamp": [
+          "oklch(15% 0.066 22.3)",
+          "oklch(26% 0.108 22.3)",
+          "oklch(38% 0.166 22.3)",
+          "oklch(50% 0.207 22.3)",
+          "oklch(62% 0.193 22.3)",
+          "oklch(73% 0.156 22.3)",
+          "oklch(84% 0.104 22.3)",
+          "oklch(95% 0.050 22.3)"
+        ]
+      },
+      "shell-edge": {
+        "role": "primary",
+        "displayName": "Deep red shell edge",
+        "tonalRamp": [
+          "oklch(15% 0.047 18.0)",
+          "oklch(26% 0.077 18.0)",
+          "oklch(38% 0.118 18.0)",
+          "oklch(50% 0.148 18.0)",
+          "oklch(62% 0.138 18.0)",
+          "oklch(73% 0.111 18.0)",
+          "oklch(84% 0.074 18.0)",
+          "oklch(95% 0.036 18.0)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action yellow",
+        "tonalRamp": [
+          "oklch(15% 0.056 89.8)",
+          "oklch(26% 0.091 89.8)",
+          "oklch(38% 0.141 89.8)",
+          "oklch(50% 0.176 89.8)",
+          "oklch(62% 0.164 89.8)",
+          "oklch(73% 0.132 89.8)",
+          "oklch(84% 0.088 89.8)",
+          "oklch(95% 0.042 89.8)"
+        ]
+      },
+      "action-hover": {
+        "role": "primary",
+        "displayName": "Warm yellow hover",
+        "tonalRamp": [
+          "oklch(15% 0.043 94.0)",
+          "oklch(26% 0.070 94.0)",
+          "oklch(38% 0.108 94.0)",
+          "oklch(50% 0.135 94.0)",
+          "oklch(62% 0.125 94.0)",
+          "oklch(73% 0.101 94.0)",
+          "oklch(84% 0.067 94.0)",
+          "oklch(95% 0.032 94.0)"
+        ]
+      },
+      "action-ink": {
+        "role": "neutral",
+        "displayName": "Dark ink for yellow actions",
+        "tonalRamp": [
+          "oklch(15% 0.012 88.7)",
+          "oklch(26% 0.019 88.7)",
+          "oklch(38% 0.029 88.7)",
+          "oklch(50% 0.036 88.7)",
+          "oklch(62% 0.034 88.7)",
+          "oklch(73% 0.027 88.7)",
+          "oklch(84% 0.018 88.7)",
+          "oklch(95% 0.009 88.7)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus yellow",
+        "tonalRamp": [
+          "oklch(15% 0.050 96.9)",
+          "oklch(26% 0.082 96.9)",
+          "oklch(38% 0.125 96.9)",
+          "oklch(50% 0.157 96.9)",
+          "oklch(62% 0.146 96.9)",
+          "oklch(73% 0.118 96.9)",
+          "oklch(84% 0.078 96.9)",
+          "oklch(95% 0.038 96.9)"
+        ]
+      },
+      "screen-green": {
+        "role": "secondary",
+        "displayName": "Display green",
+        "tonalRamp": [
+          "oklch(15% 0.048 152.4)",
+          "oklch(26% 0.079 152.4)",
+          "oklch(38% 0.121 152.4)",
+          "oklch(50% 0.151 152.4)",
+          "oklch(62% 0.141 152.4)",
+          "oklch(73% 0.113 152.4)",
+          "oklch(84% 0.076 152.4)",
+          "oklch(95% 0.036 152.4)"
+        ]
+      },
+      "segment-on": {
+        "role": "secondary",
+        "displayName": "Lit segment green",
+        "tonalRamp": [
+          "oklch(15% 0.044 153.9)",
+          "oklch(26% 0.072 153.9)",
+          "oklch(38% 0.111 153.9)",
+          "oklch(50% 0.139 153.9)",
+          "oklch(62% 0.129 153.9)",
+          "oklch(73% 0.104 153.9)",
+          "oklch(84% 0.069 153.9)",
+          "oklch(95% 0.033 153.9)"
+        ]
+      },
+      "segment-available": {
+        "role": "neutral",
+        "displayName": "Available segment interior",
+        "tonalRamp": [
+          "oklch(15% 0.010 160.3)",
+          "oklch(26% 0.017 160.3)",
+          "oklch(38% 0.026 160.3)",
+          "oklch(50% 0.033 160.3)",
+          "oklch(62% 0.030 160.3)",
+          "oklch(73% 0.024 160.3)",
+          "oklch(84% 0.016 160.3)",
+          "oklch(95% 0.008 160.3)"
+        ]
+      },
+      "segment-off": {
+        "role": "neutral",
+        "displayName": "Unlit segment green",
+        "tonalRamp": [
+          "oklch(15% 0.015 163.4)",
+          "oklch(26% 0.024 163.4)",
+          "oklch(38% 0.036 163.4)",
+          "oklch(50% 0.046 163.4)",
+          "oklch(62% 0.042 163.4)",
+          "oklch(73% 0.034 163.4)",
+          "oklch(84% 0.023 163.4)",
+          "oklch(95% 0.011 163.4)"
+        ]
+      },
+      "screen": {
+        "role": "neutral",
+        "displayName": "Dark teal screen",
+        "tonalRamp": [
+          "oklch(15% 0.010 171.7)",
+          "oklch(26% 0.017 171.7)",
+          "oklch(38% 0.026 171.7)",
+          "oklch(50% 0.032 171.7)",
+          "oklch(62% 0.030 171.7)",
+          "oklch(73% 0.024 171.7)",
+          "oklch(84% 0.016 171.7)",
+          "oklch(95% 0.008 171.7)"
+        ]
+      },
+      "screen-deep": {
+        "role": "neutral",
+        "displayName": "Deep teal display",
+        "tonalRamp": [
+          "oklch(15% 0.009 174.3)",
+          "oklch(26% 0.014 174.3)",
+          "oklch(38% 0.022 174.3)",
+          "oklch(50% 0.027 174.3)",
+          "oklch(62% 0.025 174.3)",
+          "oklch(73% 0.020 174.3)",
+          "oklch(84% 0.014 174.3)",
+          "oklch(95% 0.007 174.3)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Teal panel",
+        "tonalRamp": [
+          "oklch(15% 0.012 169.0)",
+          "oklch(26% 0.019 169.0)",
+          "oklch(38% 0.029 169.0)",
+          "oklch(50% 0.037 169.0)",
+          "oklch(62% 0.034 169.0)",
+          "oklch(73% 0.027 169.0)",
+          "oklch(84% 0.018 169.0)",
+          "oklch(95% 0.009 169.0)"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Green-teal highlight",
+        "tonalRamp": [
+          "oklch(15% 0.015 168.7)",
+          "oklch(26% 0.024 168.7)",
+          "oklch(38% 0.036 168.7)",
+          "oklch(50% 0.045 168.7)",
+          "oklch(62% 0.042 168.7)",
+          "oklch(73% 0.034 168.7)",
+          "oklch(84% 0.023 168.7)",
+          "oklch(95% 0.011 168.7)"
+        ]
+      },
+      "photo-mat": {
+        "role": "neutral",
+        "displayName": "Deep teal photo mat",
+        "tonalRamp": [
+          "oklch(15% 0.010 172.5)",
+          "oklch(26% 0.015 172.5)",
+          "oklch(38% 0.024 172.5)",
+          "oklch(50% 0.030 172.5)",
+          "oklch(62% 0.028 172.5)",
+          "oklch(73% 0.022 172.5)",
+          "oklch(84% 0.015 172.5)",
+          "oklch(95% 0.007 172.5)"
+        ]
+      },
+      "upload-well": {
+        "role": "neutral",
+        "displayName": "Teal upload well",
+        "tonalRamp": [
+          "oklch(15% 0.014 166.8)",
+          "oklch(26% 0.023 166.8)",
+          "oklch(38% 0.035 166.8)",
+          "oklch(50% 0.044 166.8)",
+          "oklch(62% 0.041 166.8)",
+          "oklch(73% 0.033 166.8)",
+          "oklch(84% 0.022 166.8)",
+          "oklch(95% 0.011 166.8)"
+        ]
+      },
+      "upload-dragging": {
+        "role": "neutral",
+        "displayName": "Green upload highlight",
+        "tonalRamp": [
+          "oklch(15% 0.019 159.0)",
+          "oklch(26% 0.032 159.0)",
+          "oklch(38% 0.049 159.0)",
+          "oklch(50% 0.061 159.0)",
+          "oklch(62% 0.057 159.0)",
+          "oklch(73% 0.046 159.0)",
+          "oklch(84% 0.030 159.0)",
+          "oklch(95% 0.015 159.0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Pale green-white text",
+        "tonalRamp": [
+          "oklch(15% 0.006 152.8)",
+          "oklch(26% 0.010 152.8)",
+          "oklch(38% 0.015 152.8)",
+          "oklch(50% 0.019 152.8)",
+          "oklch(62% 0.018 152.8)",
+          "oklch(73% 0.014 152.8)",
+          "oklch(84% 0.009 152.8)",
+          "oklch(95% 0.005 152.8)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted green text",
+        "tonalRamp": [
+          "oklch(15% 0.014 157.1)",
+          "oklch(26% 0.022 157.1)",
+          "oklch(38% 0.034 157.1)",
+          "oklch(50% 0.043 157.1)",
+          "oklch(62% 0.040 157.1)",
+          "oklch(73% 0.032 157.1)",
+          "oklch(84% 0.022 157.1)",
+          "oklch(95% 0.010 157.1)"
+        ]
+      },
+      "screen-line": {
+        "role": "neutral",
+        "displayName": "Green-gray panel line",
+        "tonalRamp": [
+          "oklch(15% 0.017 161.6)",
+          "oklch(26% 0.027 161.6)",
+          "oklch(38% 0.041 161.6)",
+          "oklch(50% 0.052 161.6)",
+          "oklch(62% 0.048 161.6)",
+          "oklch(73% 0.039 161.6)",
+          "oklch(84% 0.026 161.6)",
+          "oklch(95% 0.012 161.6)"
+        ]
+      },
+      "field-edge": {
+        "role": "neutral",
+        "displayName": "Green-gray field border",
+        "tonalRamp": [
+          "oklch(15% 0.015 161.6)",
+          "oklch(26% 0.024 161.6)",
+          "oklch(38% 0.037 161.6)",
+          "oklch(50% 0.047 161.6)",
+          "oklch(62% 0.043 161.6)",
+          "oklch(73% 0.035 161.6)",
+          "oklch(84% 0.023 161.6)",
+          "oklch(95% 0.011 161.6)"
+        ]
+      },
+      "bezel": {
+        "role": "neutral",
+        "displayName": "Pale green-gray bezel",
+        "tonalRamp": [
+          "oklch(15% 0.010 142.1)",
+          "oklch(26% 0.016 142.1)",
+          "oklch(38% 0.025 142.1)",
+          "oklch(50% 0.031 142.1)",
+          "oklch(62% 0.029 142.1)",
+          "oklch(73% 0.023 142.1)",
+          "oklch(84% 0.015 142.1)",
+          "oklch(95% 0.007 142.1)"
+        ]
+      },
+      "backdrop": {
+        "role": "neutral",
+        "displayName": "Warm neutral backdrop",
+        "tonalRamp": [
+          "oklch(15% 0.006 78.2)",
+          "oklch(26% 0.010 78.2)",
+          "oklch(38% 0.015 78.2)",
+          "oklch(50% 0.019 78.2)",
+          "oklch(62% 0.017 78.2)",
+          "oklch(73% 0.014 78.2)",
+          "oklch(84% 0.009 78.2)",
+          "oklch(95% 0.004 78.2)"
+        ]
+      },
+      "shell-ink": {
+        "role": "neutral",
+        "displayName": "Warm white wordmark",
+        "tonalRamp": [
+          "oklch(15% 0.005 74.4)",
+          "oklch(26% 0.007 74.4)",
+          "oklch(38% 0.011 74.4)",
+          "oklch(50% 0.014 74.4)",
+          "oklch(62% 0.013 74.4)",
+          "oklch(73% 0.011 74.4)",
+          "oklch(84% 0.007 74.4)",
+          "oklch(95% 0.003 74.4)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Amber warning",
+        "tonalRamp": [
+          "oklch(15% 0.027 88.6)",
+          "oklch(26% 0.043 88.6)",
+          "oklch(38% 0.067 88.6)",
+          "oklch(50% 0.083 88.6)",
+          "oklch(62% 0.077 88.6)",
+          "oklch(73% 0.062 88.6)",
+          "oklch(84% 0.042 88.6)",
+          "oklch(95% 0.020 88.6)"
+        ]
+      },
+      "warning-surface": {
+        "role": "tertiary",
+        "displayName": "Deep amber warning surface",
+        "tonalRamp": [
+          "oklch(15% 0.013 71.9)",
+          "oklch(26% 0.021 71.9)",
+          "oklch(38% 0.032 71.9)",
+          "oklch(50% 0.040 71.9)",
+          "oklch(62% 0.037 71.9)",
+          "oklch(73% 0.030 71.9)",
+          "oklch(84% 0.020 71.9)",
+          "oklch(95% 0.010 71.9)"
+        ]
+      },
+      "error": {
+        "role": "tertiary",
+        "displayName": "Coral error",
+        "tonalRamp": [
+          "oklch(15% 0.023 29.2)",
+          "oklch(26% 0.037 29.2)",
+          "oklch(38% 0.058 29.2)",
+          "oklch(50% 0.072 29.2)",
+          "oklch(62% 0.067 29.2)",
+          "oklch(73% 0.054 29.2)",
+          "oklch(84% 0.036 29.2)",
+          "oklch(95% 0.017 29.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home heading."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Scan view heading."
+      },
+      "title": {
+        "displayName": "Panel heading",
+        "purpose": "Headings within capture and result panels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Instructions, forms, and result details."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Action and file-picker labels."
+      },
+      "label": {
+        "displayName": "Display label",
+        "purpose": "Short captions on the example screen."
+      },
+      "grade": {
+        "displayName": "Grade",
+        "purpose": "Predicted PSA grade."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shell",
+        "value": "inset 0 2px 0 #ffa4a47d, inset 0 -7px 0 #820c25, 0 18px 40px #41201e40",
+        "purpose": "Molds the enclosure and lifts it from the warm backdrop."
+      },
+      {
+        "name": "display-inset",
+        "value": "inset 0 0 0 4px #091c17",
+        "purpose": "Seats the display behind its bezel."
+      },
+      {
+        "name": "lens",
+        "value": "0 0 0 3px #8e1125, inset 0 -3px 8px #0a2956",
+        "purpose": "Adds the optical lens rim and inset shading."
+      },
+      {
+        "name": "scan-line",
+        "value": "0 0 12px 2px #79ffa46b",
+        "purpose": "Gives the moving scan line a green glow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "scan-sweep",
+        "value": "5s ease-in-out infinite alternate",
+        "purpose": "Sweeps over the home example and processing strip. Pausable on home and disabled under reduced motion."
+      },
+      {
+        "name": "processing-label",
+        "value": "2.3s ease-in-out infinite",
+        "purpose": "Gently dims the decorative processing label. Disabled under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stacked-workspace",
+        "value": "760px"
+      },
+      {
+        "name": "compact",
+        "value": "510px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Starts a scan or submits the photos to grade.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Start a scan <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14m-7-7 7 7-7 7\"/></svg></button>",
+      "css": ".ds-primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 9px 18px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font: 670 .9375rem 'Segoe UI', system-ui, sans-serif; background: var(--action, #ffcb05); color: #28200b; } .ds-primary:hover:not(:disabled) { background: var(--action-hover, #ffe071); } .ds-primary:focus-visible { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; } .ds-primary:disabled { background: #30493d; color: #b0c9b9; border-color: var(--line, #527764); cursor: default; }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Runs a supporting action such as copying a phone link.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Copy link</button>",
+      "css": ".ds-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 9px 18px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font: 670 .9375rem 'Segoe UI', system-ui, sans-serif; border-color: var(--line, #527764); background: var(--surface, #142e25); color: var(--ink, #effcf2); } .ds-secondary:hover:not(:disabled) { background: var(--wash, #214337); } .ds-secondary:focus-visible { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; } .ds-secondary:disabled { background: #30493d; color: #b0c9b9; cursor: default; }"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Collects the card name and number for market lookup.",
+      "html": "<label class=\"ds-field\">Card name and number<input type=\"text\" placeholder=\"e.g. Castform 020/191\"></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: var(--screen-ink, #effcf2); font: 1rem 'Segoe UI', system-ui, sans-serif; } .ds-field input { min-height: 46px; padding: 8px 11px; border: 1px solid var(--field-edge, #719381); border-radius: 8px; color: inherit; background: var(--screen-deep, #091c17); font: inherit; caret-color: var(--focus, #ffe156); } .ds-field input::placeholder { color: var(--muted, #b5d4c0); opacity: 1; } .ds-field input:focus-visible { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; }"
+    },
+    {
+      "name": "Device header",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "Places GrAIde and the current phone or debug state above the scanner display.",
+      "html": "<div class=\"ds-header\"><div class=\"ds-sensors\" aria-hidden=\"true\"><span class=\"ds-lens\"></span><span class=\"ds-led\"></span><span class=\"ds-led\"></span><span class=\"ds-led\"></span></div><a class=\"ds-brand\" href=\"/\">GrAIde</a><span class=\"ds-connection\">No phone connected</span></div>",
+      "css": ".ds-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 68px; padding: 12px; border-radius: 16px 16px 0 0; background: linear-gradient(145deg, #dd2539 0%, #c8102e 48%, #ae0f2d 100%); } .ds-sensors { display: flex; gap: 6px; } .ds-lens { width: 48px; aspect-ratio: 1; flex: none; border: 3px solid #eff6ed; border-radius: 50%; background: radial-gradient(circle at 60% 25%, #fff 0%, #c1f4ff 9%, #429fdb 33%, #1464ac 60%, #0b3267 84%); box-shadow: 0 0 0 3px #8e1125, inset 0 -3px 8px #0a2956; } .ds-led { width: 9px; height: 9px; margin-top: 7px; border: 1px solid #530b2590; border-radius: 50%; background: #ff655e; } .ds-led:nth-child(3) { background: #ffd052; } .ds-led:nth-child(4) { background: #62e18e; } .ds-brand { color: #fff8ef; font: 600 1.35rem Sora, 'Segoe UI', system-ui, sans-serif; letter-spacing: -.035em; text-decoration: none; } .ds-brand:focus-visible { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; } .ds-connection { justify-self: end; padding: 8px 10px; border: 1px solid #395543; border-radius: 8px; color: var(--screen-ink, #effcf2); background: var(--screen-deep, #091c17); font: .75rem 'Segoe UI', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Upload well",
+      "kind": "card",
+      "refersTo": "upload-well",
+      "description": "Receives desktop card photos through drag and drop or the file picker.",
+      "html": "<div class=\"ds-upload\"><strong>Drop photos here</strong><span>JPEG or PNG · up to 12 MiB per photo</span><label class=\"ds-upload-action\">Choose photos<input type=\"file\" accept=\"image/jpeg,image/png\" multiple aria-label=\"Choose photos\"></label></div>",
+      "css": ".ds-upload { display: grid; justify-items: center; align-content: center; gap: 11px; min-height: 254px; padding: 18px; border: 1px dashed #ab9ac1; border-radius: 10px; background: #18382c; color: var(--screen-ink, #effcf2); text-align: center; font: 1rem 'Segoe UI', system-ui, sans-serif; } .ds-upload[data-dragging=\"true\"] { background: #26503a; border-color: var(--action, #ffcb05); } .ds-upload > span { color: var(--muted, #b5d4c0); font-size: .8125rem; } .ds-upload-action { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 9px 18px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font: 670 .9375rem 'Segoe UI', system-ui, sans-serif; position: relative; background: var(--action, #ffcb05); color: #28200b; } .ds-upload-action:hover { background: var(--action-hover, #ffe071); } .ds-upload-action:focus-within { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; } .ds-upload-action input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }"
+    },
+    {
+      "name": "Photo preview",
+      "kind": "card",
+      "refersTo": "photo-preview",
+      "description": "Frames a card face and explains the empty state.",
+      "html": "<div class=\"ds-photo\"><strong>Front</strong><div class=\"ds-preview\"><div class=\"ds-corners\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></div><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 7V4h3m10 0h3v3m0 10v3h-3M7 20H4v-3m2-5h12\"/></svg><span>No photo selected</span></div></div>",
+      "css": ".ds-photo { display: grid; gap: 8px; color: var(--screen-ink, #effcf2); font: .9375rem 'Segoe UI', system-ui, sans-serif; } .ds-preview { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 130px; border-radius: 10px; background: var(--mat, #0a1f19); color: var(--screen-green, #84f6a8); font-size: .8125rem; } .ds-corners { position: absolute; inset: 10px; } .ds-corners i { position: absolute; width: 13px; height: 13px; border: 0 solid currentColor; } .ds-corners i:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; } .ds-corners i:nth-child(2) { top: 0; right: 0; border-width: 2px 2px 0 0; } .ds-corners i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 2px 2px; } .ds-corners i:nth-child(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }"
+    },
+    {
+      "name": "Predicted grade",
+      "kind": "card",
+      "refersTo": "grade-summary",
+      "description": "Displays the model's predicted PSA grade and links to price lookup.",
+      "html": "<div class=\"ds-grade\"><h2>Predicted PSA grade</h2><strong>PSA 9</strong><a href=\"#prices\">Market prices</a></div>",
+      "css": ".ds-grade { display: grid; justify-items: start; gap: 10px; padding: clamp(18px, 4vw, 36px); border-radius: 13px 0 0 13px; background: var(--screen-deep, #091c17); color: var(--screen-green, #84f6a8); } .ds-grade h2 { margin: 0; color: var(--screen-muted, #b5d4c0); font: 620 .9375rem 'Segoe UI', system-ui, sans-serif; } .ds-grade strong { color: inherit; font: 400 clamp(1.15rem, 3.2vw, 2.55rem)/1.6 'Press Start 2P', ui-monospace, monospace; letter-spacing: -.04em; text-transform: uppercase; overflow-wrap: anywhere; } .ds-grade a { color: var(--screen-muted, #b5d4c0); font: .875rem 'Segoe UI', system-ui, sans-serif; text-underline-offset: .2em; } .ds-grade a:focus-visible { outline: 3px solid var(--focus, #ffe156); outline-offset: 3px; }"
+    },
+    {
+      "name": "Reported evidence",
+      "kind": "custom",
+      "refersTo": "evidence-segment",
+      "description": "Shows only the evidence categories reported for this result.",
+      "html": "<ul class=\"ds-readouts\" aria-label=\"Reported evidence\"><li><span>Centering</span><span class=\"ds-blocks\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li><li><span>Corners</span><span class=\"ds-blocks\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li><li><span>Edges</span><span class=\"ds-blocks\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li></ul>",
+      "css": ".ds-readouts { display: grid; gap: 6px; margin: 0; padding: 12px; border-radius: 9px; background: var(--surface, #142e25); color: var(--screen-ink, #effcf2); list-style: none; font: .82rem 'Segoe UI', system-ui, sans-serif; } .ds-readouts li { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 8px; } .ds-blocks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; } .ds-blocks i { height: 10px; border-radius: 1px; background: #355546; } .ds-blocks i { border: 1px solid #73dd99; background: #1c392c; box-sizing: border-box; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Pokédex Scanner",
+    "overview": "GrAIde presents the entire scan inside a red device shell. A blue lens and three LEDs frame the wordmark. Dark teal displays with light bezels give the collector a consistent view from the example photos through capture, processing, and results.\n\nCollectors start with the yellow action and read grades and readouts in green. Front and Back keep the same order through capture and review.",
+    "keyCharacteristics": [
+      "Beveled red enclosure with inset, scan-lined screens",
+      "Real paired photos framed by green corner marks",
+      "Pixel type for short screen labels and the grade",
+      "Reported evidence in the evidence panel, separate from grade probabilities"
+    ],
+    "rules": [],
+    "dos": [
+      "Do preserve the entire card and its corners in capture previews.",
+      "Do retain source provenance with the bundled example photos.",
+      "Do pair connection, evidence, and warning colors with readable status text.",
+      "Do keep the home sample explicitly labeled as illustrative.",
+      "Do reserve pixel type for grades and brief display labels."
+    ],
+    "donts": []
+  }
+}

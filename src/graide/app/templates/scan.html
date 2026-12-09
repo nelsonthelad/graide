@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "icons.html" import icon %}
-{% block title %}{{ 'Capture photos' if is_phone else 'Card scan' }}{% endblock %}
+{% from "icons.html" import frame_corners, icon %}
+{% block title %}Scan your card{% endblock %}
 {% block content %}
 <div id="scan" class="{{ 'phone-scan' if is_phone else 'desktop-scan' }}"
      data-status="{{ url_for('phone_scan_status' if is_phone else 'scan_status', scan_id=scan_id) }}"
@@ -11,7 +11,9 @@
      data-max-bytes="{{ max_image_bytes }}"
      data-phone="{{ 'true' if is_phone else 'false' }}">
   <div class="scan-heading">
-    <h1>{{ 'Capture card photos' if is_phone else 'Card scan' }}</h1>
+    <div id="scan-instructions">
+      <h1>Scan your card</h1>
+    </div>
     {% if not is_phone %}
     <form action="{{ url_for('new_scan') }}" method="post">
       {% if debug %}<input type="hidden" name="debug" value="1">{% endif %}
@@ -20,50 +22,46 @@
     {% endif %}
   </div>
 
-  <section id="scan-status" class="scan-status" aria-label="Scan status" data-tone="waiting">
+  <section id="scan-status" class="scan-status" aria-label="Scan status" data-tone="waiting" hidden>
     <div class="status-line">
       <span class="status-dot" aria-hidden="true"></span>
       <span class="status-check">{{ icon('check') }}</span>
       <div role="status">
         <strong id="status-title" hidden></strong>
-        <p id="status">Connecting to the laptop…</p>
+        <p id="status" hidden></p>
       </div>
     </div>
     <ul id="scan-errors" class="error" hidden></ul>
+    <div id="scan-animation" role="status" hidden>
+      <span class="scan-ball" aria-hidden="true"></span><span>Scanning…</span>
+    </div>
   </section>
 
   {% if not is_phone %}
-  <div id="waiting-tools" class="scan-columns">
-    <section id="pairing" class="panel waiting-card">
+  <div id="waiting-tools" class="capture-workspace">
+    <section id="local-upload" class="capture-panel">
       <div>
-        <h2>Use your phone</h2>
-        <p>Scan the code with your camera. Both devices must be on the same Wi-Fi.</p>
+        <h2>Upload</h2>
+        <p>Front, then back</p>
       </div>
-      <img class="qr" src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
-      <div class="phone-link">
-        <input id="phone-url" type="url" aria-label="Phone upload link" value="{{ phone_url }}" readonly>
-        <button id="copy-phone-url" class="secondary" type="button">Copy</button>
+      <div id="drop-photos" class="file-drop">
+        {{ icon('upload', 27) }}
+        <p>Drop photos here</p>
+        <label id="choose-photos" class="file-control primary">
+          Choose photos
+          <input id="choose-pair" type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose photos">
+        </label>
+        <span class="secondary-text">JPG/PNG · 12 MB max</span>
       </div>
-    </section>
-    <section id="local-upload" class="panel waiting-card">
-      <div>
-        <h2>Upload from this device</h2>
-        <p>No phone handy? Add front and back photos directly.</p>
-      </div>
-      <div id="drop-photos" class="file-drop">Drop front and back photos here<br>or choose files</div>
-      <label id="choose-photos" class="file-control">
-        Choose photos
-        <input id="choose-pair" type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose photos">
-      </label>
       <p id="choose-error" class="error" role="alert" hidden></p>
   {% endif %}
       <form id="photos" class="{{ 'capture-form panel' if is_phone else '' }}" hidden>
         <div class="capture-instructions">
-          <p>Keep all four corners visible. Use a plain dark background and even light.</p>
-          <p class="secondary-text">JPEG or PNG up to 12 MiB and 25 megapixels per side.</p>
+          <p>All 4 corners · dark background · even light</p>
+          {% if is_phone %}<p class="secondary-text">JPG/PNG · 12 MB max</p>{% endif %}
         </div>
-        <label>
-          Card type
+        <label class="card-type">
+          <span>Card type</span>
           <select name="source">
             <option value="phone_raw">Raw card</option>
             <option value="phone_slab">PSA slab</option>
@@ -74,12 +72,16 @@
           <fieldset data-side="{{ side }}"{% if is_phone %} data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}"{% endif %}>
             <legend>{{ side | capitalize }}</legend>
             <div class="preview">
-              <span class="placeholder">No photo selected</span>
+              <span class="placeholder">
+                {{ frame_corners() }}
+                {{ icon('scan', 24) }}
+                <span class="placeholder-label">No photo selected</span>
+              </span>
               <img alt="{{ side | capitalize }} photo preview" hidden>
             </div>
             <div class="photo-actions">
               {% if is_phone %}
-              <label class="file-control">
+              <label class="file-control primary">
                 Take photo
                 <input type="file" accept="image/*" capture="environment" aria-label="Take {{ side }} photo">
               </label>
@@ -94,12 +96,78 @@
           </fieldset>
         {% endfor %}
         </div>
-        <p id="upload-message" role="status" hidden></p>
-        <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }}</button>
+        <div class="capture-submit">
+          <p id="upload-message" role="status" hidden></p>
+          <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }} {{ icon('arrow', 17) }}</button>
+        </div>
       </form>
   {% if not is_phone %}
     </section>
+    <section id="pairing" class="capture-panel">
+      <div>
+        <h2>Use your phone</h2>
+        <p>Same Wi-Fi · scan the QR</p>
+      </div>
+      <div class="qr-tray">
+        <img class="qr" src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
+      </div>
+      <div class="phone-link">
+        <input id="phone-url" type="url" aria-label="Phone upload link" value="{{ phone_url }}" readonly>
+        <button id="copy-phone-url" class="secondary" type="button">Copy link</button>
+      </div>
+    </section>
   </div>
+  {% endif %}
+
+  <section id="results" aria-labelledby="result-heading" hidden>
+    <div class="result-summary panel">
+      <div class="grade-summary">
+        <h2 id="result-heading">Predicted PSA grade</h2>
+        <p id="grade"></p>
+        <a href="#prices">Market prices {{ icon('arrow', 15) }}</a>
+      </div>
+      <div class="probability-summary">
+        <h3>Grade probabilities</h3>
+        <ul id="probabilities"></ul>
+      </div>
+    </div>
+    <div id="evidence" class="panel result-section" hidden>
+      <h3>Grading evidence</h3>
+      <ul id="evidence-readouts" aria-label="Reported evidence" hidden>
+        {% for item in ("Centering", "Corners", "Edges", "Surface") %}
+        <li data-criterion="{{ item | lower }}" hidden>
+          <span>{{ item }}</span>
+          <span class="dex-blocks" aria-hidden="true">{% for segment in range(10) %}<i></i>{% endfor %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div id="annotations" class="photo-grid"></div>
+      <ul id="criteria"></ul>
+    </div>
+    <div id="prices" class="panel result-section">
+      <h3>Market prices</h3>
+      <form id="price-form" class="price-form">
+        <label for="price-card">Card name and number</label>
+        <div class="price-row">
+          <input id="price-card" name="card" type="text" maxlength="120" autocomplete="off"
+                 placeholder="e.g. Castform 020/191">
+          <button type="submit" class="secondary">Look up prices</button>
+        </div>
+      </form>
+      <p id="price-message" role="status" hidden></p>
+      <div id="price-result" hidden>
+        <p id="price-card-name" class="secondary-text"></p>
+        <table class="price-table">
+          <thead><tr><th scope="col">Condition</th><th scope="col">Market price (USD)</th><th scope="col">Recent sales</th></tr></thead>
+          <tbody id="price-rows"></tbody>
+        </table>
+        <p id="price-expected"></p>
+        <p id="price-others" class="secondary-text" hidden></p>
+        <p id="price-credit" class="secondary-text"></p>
+      </div>
+    </div>
+  </section>
+  {% if not is_phone %}
   <section id="scan-photos" class="scan-columns" aria-label="Card photos" hidden>
     {% for side in sides %}
     <figure class="live-photo" data-photo-side="{{ side }}">
@@ -122,39 +190,6 @@
     {% endif %}
   </div>
 
-  <section id="results" class="panel" aria-labelledby="result-heading" hidden>
-    <h2 id="result-heading">Predicted PSA grade</h2>
-    <p id="grade"></p>
-    <h3>Grade probabilities</h3>
-    <ul id="probabilities"></ul>
-    <div id="prices">
-      <h3>Market prices</h3>
-      <form id="price-form" class="price-form">
-        <label for="price-card">Card name and number</label>
-        <div class="price-row">
-          <input id="price-card" name="card" type="text" maxlength="120" autocomplete="off"
-                 placeholder="e.g. castform 020/191 or charizard base set 4">
-          <button type="submit" class="secondary">Look up prices</button>
-        </div>
-      </form>
-      <p id="price-message" role="status" hidden></p>
-      <div id="price-result" hidden>
-        <p id="price-card-name" class="secondary-text"></p>
-        <table class="price-table">
-          <thead><tr><th scope="col">Condition</th><th scope="col">Market price (USD)</th><th scope="col">Recent sales</th></tr></thead>
-          <tbody id="price-rows"></tbody>
-        </table>
-        <p id="price-expected"></p>
-        <p id="price-others" class="secondary-text" hidden></p>
-        <p id="price-credit" class="secondary-text"></p>
-      </div>
-    </div>
-    <div id="evidence" hidden>
-      <h3>Grading evidence</h3>
-      <ul id="criteria"></ul>
-      <div id="annotations" class="photo-grid"></div>
-    </div>
-  </section>
   {% if debug and not is_phone %}
   <section id="debug-panel" class="panel" aria-labelledby="debug-heading"
            data-url="{{ url_for('scan_diagnostics', scan_id=scan_id) }}">

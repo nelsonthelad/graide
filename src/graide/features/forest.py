@@ -181,7 +181,8 @@ def load_forest_model(path: Path, device: str = "cpu"):
             "criteria": explain(sides, bundle),
             "annotations": [
                 {
-                    "caption": "Measured borders (blue), card edge (green) and pale spots on edges and corners (red)",
+                    "caption": "Front (left) and back (right). Measured borders (blue), card edge (green) "
+                    "and pale spots on edges and corners (red)",
                     "path": evidence,
                 }
             ],
