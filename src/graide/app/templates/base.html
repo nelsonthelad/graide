@@ -7,7 +7,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pokedex.css') }}">
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
+<div class="ball-rain" aria-hidden="true">
+  {% for left, size, duration, offset in [(4, 50, 17, 2), (15, 32, 22, 13), (28, 62, 25, 20), (43, 34, 18, 5), (57, 48, 26, 22), (72, 36, 20, 1), (84, 60, 24, 14), (95, 40, 19, 9)] %}
+  <i class="poke-ball" style="--x: {{ left }}%; --size: {{ size }}px; --fall: {{ duration }}s; --delay: -{{ offset }}s"></i>
+  {% endfor %}
+</div>
   <div class="dex-shell">
   <header class="site-header">
     <div class="topbar">

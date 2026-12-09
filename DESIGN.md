@@ -160,7 +160,7 @@ Collectors start with the yellow action and read grades and readouts in green. F
 
 ### Secondary
 
-- **Screen green** marks scan corners, grades, and readable availability states. Green outlines on dark segments indicate available evidence. Solid green segments fill the illustrative meters on the home screen.
+- **Screen green** marks scan corners, grades, and readable availability states. Solid green segments fill the illustrative meters on the home screen.
 - **Blue** belongs to the decorative optical lens. Red, amber, and green LEDs beside it are decorative.
 
 ### Neutral
@@ -177,9 +177,9 @@ Use locally hosted Press Start 2P for the grade, example captions, side labels, 
 
 ## Layout
 
-The enclosure is capped at 1360px and surrounds the shared header, main area, and decorative controls. The home intro and example sit side by side. Desktop upload and phone pairing share a bordered workspace. The phone capture column is capped at 680px within the screen.
+The home enclosure is centered in the viewport and capped at 1120px. A fixed layer of falling Poké Balls sits behind the enclosure throughout the scan flow. The home intro and example sit side by side on wide screens. On shorter screens, the example readout folds away first, followed by the sample panel when space is tighter. Scan and report enclosures can expand to 1424px and scroll with their content. Desktop upload and phone pairing share a bordered workspace. The phone capture column is capped at 680px within the screen.
 
-At 760px, the shell takes the viewport width and the intro, example, upload, and pairing sections stack. Both card faces stay side by side. At 510px, per-side photo controls stack, upload reduces to the file controls, and the predicted grade moves above the readouts and probabilities.
+At 760px, the home shell keeps an outer gutter and the intro, example, upload, and pairing sections stack. Both card faces stay side by side. At 510px, per-side photo controls stack, upload reduces to the file controls, and the predicted grade moves above the readouts and probabilities.
 
 ## Elevation & Depth
 
@@ -194,8 +194,8 @@ The outer shell has a broad, fluid radius. Interior screens have 16px corners, w
 - **Actions and fields.** Yellow primary actions and outlined teal secondary actions use a 46px minimum height. A 3px yellow focus outline sits 3px from the control. Disabled actions use muted green. Text fields and selects sit on the deepest teal with a clear border.
 - **Example scan.** Upright Front and Back panels show genuine bundled photos of Riolu 076/132, with green corner marks and visible card edges. JPEG comments record the original project captures under `data/interim/`. The PSA 9 Mint readout is labeled “Illustrative result,” and its filled segmented meters are decorative.
 - **Capture workspace.** The upload picker and phone handoff sit together. Use labeled side-by-side previews for front and back, a high-contrast QR code, a copyable phone link, and side-specific retakes. Preserve full card edges in capture and evidence photos.
-- **Scan status.** The connection LED has a Phone: off or Phone: on label. A small spinning ball marks active processing. The example beam sweeps down and back up continuously. Reduced motion leaves the processing ball static and removes the example sweep.
-- **Results.** The prediction and exact probabilities stay in the summary. Outlined segments appear once under Grading evidence for each reported category. Evidence photos, full-size links, written criteria, and market price lookup remain available.
+- **Scan status.** The connection LED has a Phone: off or Phone: on label. A spinning Poké Ball and stage-based progress bar accompany the current grading step. The example beam sweeps down and back up. A short fade and vertical movement introduce new screens and the report. Reduced motion makes the balls static and skips screen transitions and the example sweep.
+- **Results.** The summary pairs the prediction with its model probability and the next most likely grade. All five probabilities count up once with their bars. Reduced motion displays the final values immediately. Give each reported criterion a tile, with separate front and back centering tiles showing the horizontal and vertical border ratios. Follow the tiles with model notes, then show annotated images with full-size links and the market price lookup. Show original photo previews during capture and retakes.
 - **Diagnostics.** The home toggle appears at `/?debug=1`. The opt-in panel keeps the scan timeline, diagnostic images, and preset grading action inside the same device enclosure.
 
 ## Do's and Don'ts

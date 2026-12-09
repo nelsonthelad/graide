@@ -2,6 +2,17 @@ const scanPage = document.querySelector("#scan");
 const isPhone = scanPage.dataset.phone === "true";
 const banner = document.querySelector("#scan-status");
 const scanAnimation = document.querySelector("#scan-animation");
+const gradingProgress = document.querySelector("#grading-progress");
+const gradingStages = new Map([
+  ["saving", "Saving photos"],
+  ["queued", "Waiting to grade"],
+  ["preprocessing", "Preparing both sides"],
+  ["checkpoint", "Loading the model"],
+  ["grading", "Evaluating the card"],
+  ["complete", "Grading complete"],
+]);
+const stageOrder = Array.from(gradingStages.keys());
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const statusTitle = document.querySelector("#status-title");
 const statusLine = document.querySelector("#status");
 const captureId = document.querySelector("#capture-id");
@@ -293,36 +304,111 @@ function startDiagnostics(panel) {
   refresh();
 }
 
+function probabilityReadout(value, delay = 0, meter = null) {
+  const percent = (fraction) => (fraction * 100).toFixed(1) + "%";
+  const readout = document.createElement("span");
+  const finalText = textElement("span", percent(value));
+  finalText.className = "sr-only";
+  const digits = document.createElement("span");
+  digits.setAttribute("aria-hidden", "true");
+  readout.append(finalText, digits);
+
+  function display(fraction) {
+    digits.textContent = percent(fraction);
+    if (meter) meter.value = fraction;
+  }
+  if (reducedMotion.matches || document.hidden) {
+    display(value);
+  } else {
+    display(0);
+    const start = performance.now() + delay;
+    function tick(now) {
+      const elapsed = Math.max(0, now - start);
+      const progress = reducedMotion.matches ? 1 : Math.min(1, elapsed / 650);
+      display(value * (1 - (1 - progress) ** 3));
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  return readout;
+}
+
+function appendFinding(section, finding) {
+  const paragraph = document.createElement("p");
+  const parts = finding.split(/(\b\d+\/\d+\b|\b\d+(?:\.\d+)?%|\bPSA \d+(?:\.\d+)?\b)/g);
+  for (const [index, part] of parts.entries()) {
+    // Keep measurements alongside their original interpretation and caveats.
+    paragraph.append(index % 2 === 1 ? textElement("strong", part) : part);
+  }
+  section.append(paragraph);
+}
+
+function renderCriteria(criteria, explanations) {
+  const notes = document.querySelector("#evidence-notes");
+  const sections = new Map();
+  for (const line of explanations) {
+    const match = /^(Centering|Corners|Edges|Surface)(?:, (front|back))?:\s*(.+)$/i.exec(line);
+    const methodPrefix = "How the grade was estimated:";
+    const method = line.startsWith(methodPrefix);
+    const container = match ? criteria : notes;
+    let heading = method ? methodPrefix.slice(0, -1) : "Other observations";
+    let finding = method ? line.slice(methodPrefix.length).trim() : line;
+    if (match) {
+      const [, criterion, side, description] = match;
+      heading = side ? sideName(side.toLowerCase()) + " " + criterion.toLowerCase()
+        : criterion.charAt(0).toUpperCase() + criterion.slice(1).toLowerCase();
+      finding = description;
+    }
+
+    if (!sections.has(heading)) {
+      const section = document.createElement("section");
+      section.append(textElement("h4", heading));
+      sections.set(heading, section);
+      container.append(section);
+      container.hidden = false;
+    }
+    const section = sections.get(heading);
+    const borders = match?.[1].toLowerCase() === "centering" &&
+      /^(\d+\/\d+) left-right and (\d+\/\d+) top-bottom, (.+)$/.exec(finding);
+    if (borders) {
+      const ratios = document.createElement("dl");
+      ratios.className = "border-ratios";
+      for (const [axis, value] of [["Left–right", borders[1]], ["Top–bottom", borders[2]]]) {
+        const group = document.createElement("div");
+        group.append(textElement("dt", axis), textElement("dd", value));
+        ratios.append(group);
+      }
+      section.append(ratios);
+      finding = borders[3];
+    }
+    appendFinding(section, finding.charAt(0).toUpperCase() + finding.slice(1));
+  }
+}
+
 function renderResult(result) {
   const probabilities = document.querySelector("#probabilities");
   const criteria = document.querySelector("#criteria");
   const annotations = document.querySelector("#annotations");
-  document.querySelector("#grade").textContent = `PSA ${result.grade}${result.grade === "9" ? " · Mint" : ""}`;
+  const ranked = [...result.probabilities].sort((a, b) => b.value - a.value);
+  const predicted = ranked.find((item) => item.label === result.grade);
+  const runnerUp = ranked.find((item) => item.label !== result.grade);
+  const grade = document.querySelector("#grade");
+  grade.textContent = `PSA ${result.grade}`;
+  if (result.grade === "9") grade.append(" ", textElement("small", "Mint"));
+  document.querySelector("#grade-probability").append(probabilityReadout(predicted.value));
+  document.querySelector("#next-grade").append(`PSA ${runnerUp.label} · `, probabilityReadout(runnerUp.value));
 
-  for (const { label, value } of result.probabilities) {
+  for (const [index, { label, value }] of result.probabilities.entries()) {
     const row = document.createElement("li");
     row.classList.toggle("predicted", label === result.grade);
     const meter = document.createElement("meter");
     meter.max = 1;
-    meter.value = value;
     meter.setAttribute("aria-hidden", "true");
-    row.append(textElement("span", label), meter, textElement("span", (value * 100).toFixed(1) + "%"));
+    row.append(textElement("span", label), meter, probabilityReadout(value, index * 80, meter));
     probabilities.append(row);
   }
-  for (const explanation of result.criteria) {
-    criteria.append(textElement("li", explanation));
-  }
-  const readouts = document.querySelector("#evidence-readouts");
-  for (const row of readouts.children) {
-    const label = row.dataset.criterion;
-    const available = result.criteria.some((line) => {
-      const prefix = line.toLowerCase();
-      return prefix.startsWith(label + ":") || prefix.startsWith(label + ",");
-    });
-    row.hidden = !available;
-  }
-  readouts.hidden = !readouts.querySelector("li:not([hidden])");
-  criteria.hidden = result.criteria.length === 0;
+  renderCriteria(criteria, result.criteria);
+  annotations.hidden = !result.annotations.length;
   for (const { caption, url } of result.annotations) {
     const figure = document.createElement("figure");
     const image = document.createElement("img");
@@ -337,13 +423,21 @@ function renderResult(result) {
     figure.append(image, textElement("figcaption", caption), fullSize);
     annotations.append(figure);
   }
-  document.querySelector("#evidence").hidden = !criteria.children.length && !annotations.children.length;
+  document.querySelector("#evidence").hidden = !result.criteria.length && !annotations.children.length;
   results.hidden = false;
   if (scanPage.dataset.identify) identifyCard();
 }
 
 function renderScan(scan) {
-  scanAnimation.hidden = !["saving", "queued", "preprocessing", "checkpoint", "grading"].includes(scan.stage);
+  const stage = gradingStages.get(scan.stage);
+  const complete = scan.stage === "complete";
+  scanAnimation.hidden = !stage || complete;
+  gradingProgress.hidden = !stage;
+  if (stage) {
+    gradingProgress.value = stageOrder.indexOf(scan.stage) + 1;
+    gradingProgress.setAttribute("aria-valuetext", stage);
+  }
+  document.querySelector("#scan-heading").textContent = complete ? "Grade report" : "Scan your card";
   banner.hidden = scan.stage === "waiting";
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
@@ -356,8 +450,8 @@ function renderScan(scan) {
   banner.dataset.tone = scan.stage === "failed" ? "warning"
     : scan.stage === "complete" ? "connected"
     : scan.stage === "waiting" ? "waiting" : "working";
-  showText(statusTitle, scan.error_title || (showRetry ? "Grading unavailable" : ""));
-  showText(statusLine, scanAnimation.hidden ? scan.message : "");
+  showText(statusTitle, scan.error_title || (showRetry ? "Grading unavailable" : (stage && !complete ? stage : "")));
+  showText(statusLine, scan.message);
   showText(captureId, saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
   captureId.title = saved || "";
   footer.hidden = !(saved || showPhoneGrade);
@@ -377,7 +471,9 @@ function renderScan(scan) {
     }
   }
   if (scanPhotos) {
-    scanPhotos.hidden = !(phonePaired || saved || Object.keys(scan.photos).length);
+    scanPhotos.hidden = !acceptingPhotos || !(phonePaired || saved || Object.keys(scan.photos).length);
+  }
+  if (scanPhotos && !scanPhotos.hidden) {
     for (const figure of scanPhotos.querySelectorAll("[data-photo-side]")) {
       const url = scan.photos[figure.dataset.photoSide];
       const image = figure.querySelector("img");
@@ -419,6 +515,7 @@ async function poll() {
     const response = await fetch(scanPage.dataset.status);
     if (response.status === 404) {
       scanAnimation.hidden = true;
+      gradingProgress.hidden = true;
       banner.hidden = false;
       form.hidden = true;
       if (debugPreset) debugPreset.disabled = true;
@@ -434,6 +531,8 @@ async function poll() {
     renderScan(await response.json());
   } catch {
     scanAnimation.hidden = true;
+    gradingProgress.hidden = true;
+    showText(statusTitle, "");
     banner.hidden = false;
     showText(statusLine, "Reconnecting…");
   }

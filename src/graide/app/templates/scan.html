@@ -12,7 +12,7 @@
      data-phone="{{ 'true' if is_phone else 'false' }}">
   <div class="scan-heading">
     <div id="scan-instructions">
-      <h1>Scan your card</h1>
+      <h1 id="scan-heading">Scan your card</h1>
     </div>
     {% if not is_phone %}
     <form action="{{ url_for('new_scan') }}" method="post">
@@ -26,15 +26,14 @@
     <div class="status-line">
       <span class="status-dot" aria-hidden="true"></span>
       <span class="status-check">{{ icon('check') }}</span>
-      <div role="status">
+      <span id="scan-animation" class="poke-ball" aria-hidden="true" hidden></span>
+      <div role="status" aria-atomic="true">
         <strong id="status-title" hidden></strong>
         <p id="status" hidden></p>
       </div>
     </div>
     <ul id="scan-errors" class="error" hidden></ul>
-    <div id="scan-animation" role="status" hidden>
-      <span class="scan-ball" aria-hidden="true"></span><span>Scanning…</span>
-    </div>
+    <progress id="grading-progress" max="6" value="0" aria-label="Grading progress" hidden></progress>
   </section>
 
   {% if not is_phone %}
@@ -124,6 +123,10 @@
       <div class="grade-summary">
         <h2 id="result-heading">Predicted PSA grade</h2>
         <p id="grade"></p>
+        <dl class="grade-comparison">
+          <div><dt>Model probability</dt><dd id="grade-probability"></dd></div>
+          <div><dt>Next most likely</dt><dd id="next-grade"></dd></div>
+        </dl>
         <a href="#prices">Market prices {{ icon('arrow', 15) }}</a>
       </div>
       <div class="probability-summary">
@@ -133,16 +136,9 @@
     </div>
     <div id="evidence" class="panel result-section" hidden>
       <h3>Grading evidence</h3>
-      <ul id="evidence-readouts" aria-label="Reported evidence" hidden>
-        {% for item in ("Centering", "Corners", "Edges", "Surface") %}
-        <li data-criterion="{{ item | lower }}" hidden>
-          <span>{{ item }}</span>
-          <span class="dex-blocks" aria-hidden="true">{% for segment in range(10) %}<i></i>{% endfor %}</span>
-        </li>
-        {% endfor %}
-      </ul>
+      <div id="criteria" hidden></div>
+      <div id="evidence-notes" hidden></div>
       <div id="annotations" class="photo-grid"></div>
-      <ul id="criteria"></ul>
     </div>
     <div id="prices" class="panel result-section">
       <h3>Market prices</h3>

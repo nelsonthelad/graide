@@ -39,6 +39,11 @@
   --focus: #6241ba;
   --gutter: clamp(16px, 4vw, 48px);
   --radius: 14px;
+  --compact: 8px;
+  --inline: 12px;
+  --section: 16px;
+  --workspace: 20px;
+  --panel-padding: clamp(var(--section), 2.5vw, var(--workspace));
   accent-color: var(--action);
 }
 
@@ -62,7 +67,7 @@ svg { flex: none; vertical-align: middle; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--section);
 }
 .brand {
   display: inline-flex;
@@ -163,14 +168,14 @@ button:disabled, .file-control:has(input:disabled) {
 #debug-toggle:hover, #debug-toggle[aria-pressed="true"] { background: var(--wash); color: var(--action); }
 #debug-toggle-state { color: var(--action); }
 
-#scan { display: grid; gap: 20px; }
+#scan { display: grid; gap: var(--workspace); }
 #scan.phone-scan { max-width: 628px; margin-inline: auto; }
 .scan-heading, .scan-footer, .capture-submit {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--inline);
 }
 .scan-heading h1 {
   font-family: var(--display);
@@ -219,21 +224,21 @@ h3 { font-size: 1.0625rem; letter-spacing: -.014em; }
 .capture-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--section);
   min-width: 0;
-  padding: clamp(16px, 3vw, 28px);
+  padding: var(--panel-padding);
 }
 #pairing { border-inline-start: 1px solid var(--line); background: #f5f1fa; }
 .capture-panel h2 + p { margin-top: 5px; color: var(--muted); font-size: .9375rem; }
 .file-drop {
   flex: 1;
   min-height: 254px;
-  padding: 18px;
+  padding: var(--section);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 11px;
+  gap: var(--inline);
   border: 1px dashed #ab9ac1;
   border-radius: 10px;
   background: #f7f3fb;
@@ -273,7 +278,7 @@ input::placeholder { opacity: 1; color: var(--muted); }
 #copy-phone-url { flex: none; white-space: nowrap; padding-inline: 12px; }
 .choosing-local .file-drop { min-height: 0; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
 .choosing-local .file-drop > svg, .choosing-local .file-drop > .secondary-text { display: none; }
-.capture-form { padding: clamp(15px, 3vw, 25px); }
+.capture-form { padding: var(--panel-padding); }
 .capture-instructions { margin-bottom: 16px; color: var(--muted); font-size: .9375rem; }
 .capture-instructions .secondary-text { margin-top: 3px; }
 .card-type {
@@ -290,7 +295,7 @@ input::placeholder { opacity: 1; color: var(--muted); }
 .scan-columns, .photo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--section);
 }
 fieldset {
   min-width: 0;
@@ -318,12 +323,12 @@ legend { padding: 0; margin-bottom: 8px; font-size: .9375rem; font-weight: 700; 
   font-size: .8125rem;
 }
 .placeholder svg, .live-placeholder svg { color: #7255a7; }
-.photo-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: var(--compact); }
 .photo-actions .file-control { padding-inline: 12px; font-size: .875rem; }
 .selection, .side-error { margin-top: 6px; }
 .secondary-text { color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
 .error { color: var(--error); font-size: .875rem; }
-.capture-submit { justify-content: flex-end; margin-top: 14px; }
+.capture-submit { justify-content: flex-end; margin-top: var(--section); }
 #upload-message, #grade-message { color: var(--muted); font-size: .875rem; }
 .phone-scan .capture-submit > button { width: 100%; }
 .live-photo { min-height: 218px; gap: 10px; padding: 13px; }
@@ -332,14 +337,14 @@ legend { padding: 0; margin-bottom: 8px; font-size: .9375rem; font-weight: 700; 
 .scan-footer { justify-content: flex-start; }
 .scan-footer.centered { justify-content: center; }
 
-#results { display: grid; gap: 16px; }
+#results { display: grid; gap: var(--section); }
 .result-summary { display: grid; grid-template-columns: minmax(180px, .85fr) minmax(0, 1.65fr); }
 .grade-summary {
   display: grid;
   align-content: center;
   justify-items: start;
   gap: 10px;
-  padding: clamp(18px, 4vw, 36px);
+  padding: var(--panel-padding);
   color: var(--deep);
   background: #e8ddfb;
   border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
@@ -347,7 +352,7 @@ legend { padding: 0; margin-bottom: 8px; font-size: .9375rem; font-weight: 700; 
 .grade-summary h2 { color: #4c3768; font-size: .9375rem; font-weight: 620; }
 .grade-summary a { display: inline-flex; align-items: center; gap: 8px; color: #4c3768; font-size: .875rem; text-underline-offset: .2em; }
 #grade { font-family: var(--display); font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 600; line-height: 1; letter-spacing: -.04em; }
-.probability-summary, .result-section, #debug-panel { padding: clamp(16px, 3vw, 26px); }
+.probability-summary, .result-section, #debug-panel { padding: var(--panel-padding); }
 #probabilities { display: grid; gap: 4px; padding: 0; margin: 12px 0 0; list-style: none; }
 #probabilities li {
   display: grid;
@@ -365,9 +370,34 @@ meter { width: 100%; height: 10px; accent-color: var(--action); }
 meter::-webkit-meter-bar { background: #e4ddec; border: 0; }
 meter::-webkit-meter-optimum-value { background: var(--action); }
 meter::-moz-meter-bar { background: var(--action); }
-#criteria { max-inline-size: 72ch; padding-inline-start: 20px; margin: 14px 0 0; line-height: 1.55; }
-#criteria li + li { margin-top: 5px; }
-#annotations { margin-top: 13px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+#criteria {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--inline);
+  margin-top: var(--section);
+}
+#criteria section {
+  min-width: 0;
+  padding: var(--section);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--screen-deep);
+}
+#criteria section:only-child { grid-column: 1 / -1; }
+#criteria h4, #evidence-notes h4 { margin: 0 0 var(--compact); font-size: 1rem; }
+#criteria h4 { color: var(--screen-green); }
+#criteria p, #evidence-notes p { color: var(--muted); max-width: 72ch; }
+#criteria p + p, #evidence-notes p + p { margin-top: var(--compact); }
+#evidence strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.border-ratios { display: flex; flex-wrap: wrap; gap: var(--workspace); margin: var(--inline) 0; }
+.border-ratios dt { color: var(--muted); font-size: .8125rem; }
+.border-ratios dd { margin: 0; font: 600 1.4rem var(--display); font-variant-numeric: tabular-nums; }
+#evidence-notes { display: grid; gap: var(--section); margin-top: var(--section); }
+#annotations { margin-top: var(--section); grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+.grade-comparison { display: grid; gap: var(--inline); margin: 0; }
+.grade-comparison dt { color: var(--muted); font-size: .8125rem; }
+.grade-comparison dd { margin: 2px 0 0; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #annotations img { display: block; width: 100%; max-height: 450px; object-fit: contain; background: var(--canvas); border-radius: 8px; }
 #annotations figcaption, .debug-figures figcaption { margin-top: 6px; color: var(--muted); font-size: .8125rem; }
 .evidence-link {
@@ -412,6 +442,7 @@ meter::-moz-meter-bar { background: var(--action); }
 .debug-figures img { display: block; width: 100%; height: 140px; object-fit: contain; background: var(--canvas); border-radius: 8px; }
 
 @media (max-width: 760px) {
+  #criteria { grid-template-columns: 1fr; }
   .topbar { min-height: 58px; }
   .home-layout { padding-block: 21px 40px; }
   .start-layout { grid-template-columns: 1fr; gap: 22px; }
@@ -429,7 +460,7 @@ meter::-moz-meter-bar { background: var(--action); }
 
 @media (max-width: 510px) {
   main { padding-block: 23px 36px; }
-  #scan { gap: 13px; }
+  #scan { gap: var(--section); }
   .phone-scan .scan-heading h1 { font-size: clamp(1.625rem, 7vw, 2rem); }
   .capture-workspace, .photo-grid, .scan-columns { gap: 10px; }
   .desktop-scan .capture-workspace { gap: 0; }

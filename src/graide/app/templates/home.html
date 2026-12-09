@@ -2,6 +2,7 @@
 {% from "icons.html" import frame_corners, icon %}
 {% block title %}Card grading demo{% endblock %}
 {% block main_class %}home-layout{% endblock %}
+{% block body_attrs %} class="home-page"{% endblock %}
 {% block header_actions %}
 {% if request.args.get('debug') == '1' %}
 <button type="button" id="debug-toggle" class="secondary" aria-pressed="false">
