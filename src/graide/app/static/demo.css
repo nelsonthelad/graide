@@ -350,6 +350,7 @@ legend { padding: 0; margin-bottom: 8px; font-size: .9375rem; font-weight: 700; 
   border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
 }
 .grade-summary h2 { color: #4c3768; font-size: .9375rem; font-weight: 620; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .grade-summary a { display: inline-flex; align-items: center; gap: 8px; color: #4c3768; font-size: .875rem; text-underline-offset: .2em; }
 #grade { font-family: var(--display); font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 600; line-height: 1; letter-spacing: -.04em; }
 .probability-summary, .result-section, #debug-panel { padding: var(--panel-padding); }

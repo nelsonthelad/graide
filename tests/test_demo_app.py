@@ -327,6 +327,9 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
     monkeypatch.setattr(graide.models, "load_paired_model", load_model, raising=False)
     laptop, phone = app.test_client(), app.test_client()
     scan = start_scan(laptop)
+    pdf_url = scan + "/results.pdf"
+    assert laptop.get("/scans/unknown/results.pdf").status_code == 404
+    assert laptop.get(pdf_url).status_code == 409
     assert upload(phone, scan, front, image_bytes(color=(230, 130, 40))).status_code == 202
     rejected = finished(laptop, scan)
     assert rejected["side_errors"] == {"back": "The card boundary was unclear."}
@@ -336,6 +339,14 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
     )
     final = finished(laptop, scan)
     assert final["stage"] == "complete"
+    for client in (laptop, phone):
+        pdf = client.get(pdf_url)
+        assert pdf.status_code == 200
+        assert pdf.mimetype == "application/pdf"
+        filename = f"graide-results-{scan.rsplit('/', 1)[1]}.pdf"
+        assert pdf.headers["Content-Disposition"] == f"attachment; filename={filename}"
+        assert pdf.data.startswith(b"%PDF-")
+        assert b"/Subtype /Image" in pdf.data
     assert final["capture_id"] != rejected["capture_id"]
     assert len(list(originals.iterdir())) == 2
     result = final["result"]

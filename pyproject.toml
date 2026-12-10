@@ -15,6 +15,7 @@ dependencies = [
     "opencv-python-headless>=4.13,<5",
     "pillow>=12.1,<14",
     "rapidocr>=3.10,<4",
+    "reportlab>=4.4,<5",
     "scikit-learn>=1.8,<2",
 ]
 

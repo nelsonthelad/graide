@@ -30,6 +30,7 @@ from .capture import (
     save_capture,
 )
 from .grading import GradingError, grade_capture
+from .report import grade_report
 
 STAGE_MESSAGES = {
     "waiting": "Waiting for front and back photos.",
@@ -370,6 +371,20 @@ def create_app(
         if path.suffix.lower() not in ANNOTATION_MIME_TYPES or not path.is_file():
             abort(404)
         return send_file(path, mimetype=ANNOTATION_MIME_TYPES[path.suffix.lower()])
+
+    @app.get("/scans/<scan_id>/results.pdf")
+    def download_results(scan_id):
+        with lock:
+            scan = get_scan(scan_id)
+            result = scan.result
+            if scan.stage != "complete" or result is None:
+                return {"message": "Grade the card first."}, 409
+        return send_file(
+            grade_report(result),
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=f"graide-results-{scan_id}.pdf",
+        )
 
     @app.post("/scans/<scan_id>/prices")
     def card_prices(scan_id):

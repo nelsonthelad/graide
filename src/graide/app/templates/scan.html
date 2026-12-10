@@ -127,7 +127,10 @@
           <div><dt>Model probability</dt><dd id="grade-probability"></dd></div>
           <div><dt>Next most likely</dt><dd id="next-grade"></dd></div>
         </dl>
-        <a href="#prices">Market prices {{ icon('arrow', 15) }}</a>
+        <div class="result-actions">
+          <a href="{{ url_for('download_results', scan_id=scan_id) }}" download>Download results (PDF)</a>
+          <a href="#prices">Market prices {{ icon('arrow', 15) }}</a>
+        </div>
       </div>
       <div class="probability-summary">
         <h3>Grade probabilities</h3>
