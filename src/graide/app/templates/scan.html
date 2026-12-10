@@ -13,6 +13,12 @@
   <div class="scan-heading">
     <div id="scan-instructions">
       <h1 id="scan-heading">Scan your card</h1>
+      {% if not is_phone %}
+      <p id="phone-live" class="pairing-chip" role="status" aria-atomic="true" data-state="waiting">
+        <span class="connection-led" aria-hidden="true"></span>
+        <span id="phone-live-label">Waiting for phone…</span>
+      </p>
+      {% endif %}
     </div>
     {% if not is_phone %}
     <form action="{{ url_for('new_scan') }}" method="post">
@@ -38,22 +44,79 @@
 
   {% if not is_phone %}
   <div id="waiting-tools" class="capture-workspace">
-    <section id="local-upload" class="capture-panel">
-      <div>
-        <h2>Upload</h2>
-        <p>Front, then back</p>
+    <section id="local-upload" class="capture-panel" aria-labelledby="your-card-heading">
+      <form id="photos" class="card-workspace" aria-labelledby="your-card-heading">
+        <div class="capture-title">
+          <h2 id="your-card-heading">Upload</h2>
+          <p class="secondary-text">Front, then back</p>
+        </div>
+        <div id="drop-photos" class="file-drop">
+          {{ icon('upload', 18) }}
+          <p>Drop photos here</p>
+          <label id="choose-photos" class="file-control">
+            Choose photos
+            <input id="choose-pair" type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose photos">
+          </label>
+          <span class="secondary-text">JPG/PNG · 12 MB</span>
+        </div>
+        <p id="choose-error" class="error" role="alert" hidden></p>
+        <div class="card-type desktop-card-type">
+          <span id="card-type-label">Card type</span>
+          <p id="photo-source-note" class="secondary-text" hidden></p>
+          <select name="source" aria-labelledby="card-type-label" hidden>
+            <option value="phone_raw">Raw card</option>
+            <option value="phone_slab">PSA slab</option>
+          </select>
+          <div class="card-type-segments" role="group" aria-labelledby="card-type-label">
+            <button type="button" data-source="phone_raw" aria-pressed="true">Raw</button>
+            <button type="button" data-source="phone_slab" aria-pressed="false">PSA slab</button>
+          </div>
+        </div>
+        <div id="scan-photos" class="photo-grid card-slot-pair">
+          {% for side in sides %}
+          <fieldset class="card-slot" data-side="{{ side }}">
+            <legend>{{ side | capitalize }}</legend>
+            <div class="preview">
+              {{ frame_corners() }}
+              <span class="placeholder">
+                {{ icon('scan', 24) }}
+                <span class="placeholder-label scan-visually-hidden">No photo selected</span>
+              </span>
+              <img alt="{{ side | capitalize }} card photo" hidden>
+              <input type="file" accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose {{ side }} photo" hidden>
+              <button type="button" class="slot-picker" data-pick aria-label="Choose {{ side }} photo"></button>
+              <div class="slot-actions" hidden>
+                <button type="button" data-replace aria-label="Replace {{ side }} photo" title="Replace {{ side }} photo">{{ icon('swap', 18) }}</button>
+                <button type="button" data-remove aria-label="Remove {{ side }} photo" title="Remove {{ side }} photo">{{ icon('remove', 18) }}</button>
+              </div>
+            </div>
+            <p class="side-error error" role="alert" hidden></p>
+          </fieldset>
+          {% endfor %}
+        </div>
+        <p class="secondary-text">All 4 corners · dark background · even light</p>
+        <p id="upload-message" role="status" hidden></p>
+        <button id="submit-photos" type="submit" disabled>Grade card {{ icon('arrow', 17) }}</button>
+      </form>
+    </section>
+    <section id="pairing" class="capture-panel" aria-labelledby="pairing-heading">
+      <h2 id="pairing-heading">Scan with your phone</h2>
+      <div class="pairing-content">
+        <div class="pairing-qr">
+          {{ frame_corners() }}
+          <img class="qr" src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
+        </div>
+        <div class="pairing-link">
+          <p class="secondary-text">Same Wi-Fi · scan the QR</p>
+          <input id="phone-url" class="scan-visually-hidden" type="url" aria-label="Phone upload link"
+                 value="{{ phone_url }}" tabindex="-1" readonly>
+          <button id="copy-phone-url" type="button">Copy link</button>
+          <p id="copy-phone-message" class="scan-visually-hidden" role="status" hidden></p>
+        </div>
       </div>
-      <div id="drop-photos" class="file-drop">
-        {{ icon('upload', 27) }}
-        <p>Drop photos here</p>
-        <label id="choose-photos" class="file-control primary">
-          Choose photos
-          <input id="choose-pair" type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose photos">
-        </label>
-        <span class="secondary-text">JPG/PNG · 12 MB max</span>
-      </div>
-      <p id="choose-error" class="error" role="alert" hidden></p>
-  {% endif %}
+    </section>
+  </div>
+  {% else %}
       <form id="photos" class="{{ 'capture-form panel' if is_phone else '' }}" hidden>
         <div class="capture-instructions">
           <p>All 4 corners · dark background · even light</p>
@@ -100,22 +163,6 @@
           <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }} {{ icon('arrow', 17) }}</button>
         </div>
       </form>
-  {% if not is_phone %}
-    </section>
-    <section id="pairing" class="capture-panel">
-      <div>
-        <h2>Use your phone</h2>
-        <p>Same Wi-Fi · scan the QR</p>
-      </div>
-      <div class="qr-tray">
-        <img class="qr" src="{{ url_for('scan_qr', scan_id=scan_id) }}" alt="QR code for this scan's phone upload page">
-      </div>
-      <div class="phone-link">
-        <input id="phone-url" type="url" aria-label="Phone upload link" value="{{ phone_url }}" readonly>
-        <button id="copy-phone-url" class="secondary" type="button">Copy link</button>
-      </div>
-    </section>
-  </div>
   {% endif %}
 
   <section id="results" aria-labelledby="result-heading" hidden>
@@ -180,21 +227,6 @@
       </div>
     </div>
   </section>
-  {% if not is_phone %}
-  <section id="scan-photos" class="scan-columns" aria-label="Card photos" hidden>
-    {% for side in sides %}
-    <figure class="live-photo" data-photo-side="{{ side }}">
-      <div class="live-placeholder">
-        {{ icon('camera', 36) }}
-        <strong>{{ side | capitalize }}</strong>
-        <span>Waiting for photo</span>
-      </div>
-      <img alt="{{ side | capitalize }} card photo" hidden>
-      <figcaption hidden>{{ side | capitalize }}</figcaption>
-    </figure>
-    {% endfor %}
-  </section>
-  {% endif %}
   <div id="scan-footer" class="scan-footer" hidden>
     <p id="capture-id" class="secondary-text" hidden></p>
     {% if not is_phone %}

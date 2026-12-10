@@ -22,6 +22,10 @@ const connectionLabel = document.querySelector("#connection-label");
 const waitingTools = document.querySelector("#waiting-tools");
 const phoneUrl = document.querySelector("#phone-url");
 const copyPhoneUrl = document.querySelector("#copy-phone-url");
+const copyPhoneMessage = document.querySelector("#copy-phone-message");
+const phoneLive = document.querySelector("#phone-live");
+const phoneLiveLabel = document.querySelector("#phone-live-label");
+const photoSourceNote = document.querySelector("#photo-source-note");
 const choosePair = document.querySelector("#choose-pair");
 const chooseError = document.querySelector("#choose-error");
 const dropPhotos = document.querySelector("#drop-photos");
@@ -29,10 +33,10 @@ const footer = document.querySelector("#scan-footer");
 const desktopGrade = document.querySelector("#desktop-grade");
 const gradeMessage = document.querySelector("#grade-message");
 const form = document.querySelector("#photos");
+const sourceSegments = form.querySelectorAll("[data-source]");
 const submit = document.querySelector("#submit-photos");
 const uploadMessage = document.querySelector("#upload-message");
 const results = document.querySelector("#results");
-const scanPhotos = document.querySelector("#scan-photos");
 const debugPanel = document.querySelector("#debug-panel");
 const debugIssue = document.querySelector("#debug-issue");
 const debugPreset = document.querySelector("#debug-preset");
@@ -44,12 +48,16 @@ const sideControls = new Map(
     {
       file: null,
       url: null,
+      phoneUrl: null,
+      removedUrl: null,
       image: field.querySelector("img"),
       placeholder: field.querySelector(".placeholder"),
       placeholderLabel: field.querySelector(".placeholder-label"),
       label: field.querySelector(".selection"),
       error: field.querySelector(".side-error"),
       inputs: field.querySelectorAll("input"),
+      picker: field.querySelector("[data-pick]"),
+      actions: field.querySelector(".slot-actions"),
       shareUrl: field.dataset.sharePreview,
       sharing: Promise.resolve(),
     },
@@ -58,7 +66,7 @@ const sideControls = new Map(
 
 let currentScan;
 let uploading = false;
-let choosingOnDesktop = false;
+let desktopSourceSelected = false;
 let requestedGrade;
 let sendingGrade = false;
 let requestingPreset = false;
@@ -72,17 +80,66 @@ function updateSelection(control, file) {
   if (control.url) URL.revokeObjectURL(control.url);
   control.file = file;
   control.url = file ? URL.createObjectURL(file) : null;
-  control.image.hidden = !file;
-  if (file) {
-    control.image.src = control.url;
-    showText(control.label, file.name);
-  } else {
-    control.image.removeAttribute("src");
-    showText(control.label, "");
+  if (isPhone) {
+    renderPhoto(control, control.url);
+    showText(control.label, file?.name ?? "");
   }
-  control.placeholder.hidden = Boolean(file);
-  control.placeholderLabel.textContent = "No photo selected";
   showText(control.error, "");
+}
+
+function renderPhoto(control, url) {
+  if (control.image.getAttribute("src") === url) return;
+  if (url) control.image.src = url;
+  else control.image.removeAttribute("src");
+  control.image.hidden = !url;
+  control.placeholder.hidden = Boolean(url);
+  control.placeholderLabel.textContent = "No photo selected";
+}
+
+function availablePhonePhoto(scan, side, control) {
+  const url = scan?.photos[side];
+  if (!url || url === control.removedUrl) return null;
+  const rejectedCapture = scan.side_errors[side] && scan.capture_id && url.endsWith(`/${scan.capture_id}`);
+  return rejectedCapture ? null : url;
+}
+
+function usesPhoneOriginals(scan, count) {
+  return count === sideControls.size && scan.phone_grade_ready && !desktopSourceSelected;
+}
+
+function renderDesktopSlots(scan = currentScan) {
+  const busy = uploading || sendingGrade || requestingPreset;
+  let ready = Boolean(scan);
+  let remoteCount = 0;
+  const received = [];
+  for (const [side, control] of sideControls) {
+    control.phoneUrl = scan?.photos[side] ?? control.phoneUrl;
+    const phonePhoto = availablePhonePhoto(scan, side, control);
+    if (phonePhoto && scan.phone_connected) received.push(sideName(side));
+    if (!control.file && phonePhoto) remoteCount += 1;
+    const photo = control.url || phonePhoto;
+    renderPhoto(control, photo);
+    control.picker.hidden = Boolean(photo);
+    control.actions.hidden = !photo;
+    for (const button of [control.picker, ...control.actions.querySelectorAll("button")]) {
+      button.disabled = busy;
+    }
+    ready = ready && Boolean(photo);
+  }
+  submit.disabled = !ready || busy;
+  choosePair.disabled = busy;
+  for (const segment of sourceSegments) segment.disabled = busy;
+  showText(photoSourceNote, ready && remoteCount
+    ? (usesPhoneOriginals(scan, remoteCount)
+        ? "Uses your phone’s card type."
+        : "Uses phone previews.")
+    : "");
+  if (phoneLive.dataset.state !== "reconnecting") {
+    phoneLive.dataset.state = scan?.phone_connected ? "connected" : "waiting";
+    showText(phoneLiveLabel, received.length === 2 ? "Front & back received" : received.length
+      ? `${received[0]} received`
+      : scan?.phone_connected ? "Phone connected" : "Waiting for phone…");
+  }
 }
 
 async function sharePreview(control, selection, attempt) {
@@ -118,6 +175,11 @@ for (const control of sideControls.values()) {
     input.addEventListener("change", () => {
       if (input.files.length) {
         updateSelection(control, input.files[0]);
+        if (!isPhone) {
+          const wasChoosing = document.activeElement === control.picker;
+          renderDesktopSlots();
+          if (wasChoosing) control.actions.querySelector("[data-replace]").focus();
+        }
         if (control.shareUrl && currentScan && control.file.size <= maxBytes) {
           const selection = control.url;
           const attempt = currentScan.attempt;
@@ -138,6 +200,30 @@ for (const control of sideControls.values()) {
     control.placeholderLabel.textContent = "Preview unavailable";
     control.placeholder.hidden = false;
   });
+  if (control.picker) {
+    const replace = control.actions.querySelector("[data-replace]");
+    for (const button of [control.picker, replace]) {
+      button.addEventListener("click", () => control.inputs[0].click());
+    }
+    control.actions.querySelector("[data-remove]").addEventListener("click", () => {
+      control.removedUrl = control.phoneUrl;
+      for (const input of control.inputs) input.value = "";
+      updateSelection(control, null);
+      showText(uploadMessage, "");
+      showText(gradeMessage, "");
+      renderDesktopSlots();
+      control.picker.focus();
+    });
+  }
+}
+
+for (const segment of sourceSegments) {
+  segment.addEventListener("click", () => {
+    desktopSourceSelected = true;
+    form.elements.source.value = segment.dataset.source;
+    for (const option of sourceSegments) option.setAttribute("aria-pressed", String(option === segment));
+    renderDesktopSlots();
+  });
 }
 
 phoneUrl?.addEventListener("focus", () => phoneUrl.select());
@@ -147,27 +233,32 @@ copyPhoneUrl?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(phoneUrl.value);
       copyPhoneUrl.textContent = "Copied";
+      showText(copyPhoneMessage, "Phone link copied.");
       return;
     } catch {
       // Fall back to selecting the link on LAN browsers.
     }
   }
   phoneUrl.select();
-  copyPhoneUrl.textContent = document.execCommand("copy") ? "Copied" : "Copy";
+  const copied = document.execCommand("copy");
+  copyPhoneUrl.textContent = copied ? "Copied" : "Copy failed";
+  showText(copyPhoneMessage, copied ? "Phone link copied." : "Could not copy the phone link. Scan the QR code instead.");
+  copyPhoneUrl.focus();
 });
 
 function chooseDesktopPhotos(files) {
-  if (!files.length || uploading) return;
+  if (!files.length || uploading || sendingGrade || requestingPreset) return;
   if (files.length > sideControls.size) {
     showText(chooseError, "Choose up to two photos.");
     return;
   }
   showText(chooseError, "");
   const controls = [...sideControls.values()];
-  const first = files.length === 1 && controls[0].file && !controls[1].file ? 1 : 0;
+  const frontReady = controls[0].file || availablePhonePhoto(currentScan, "front", controls[0]);
+  const backReady = controls[1].file || availablePhonePhoto(currentScan, "back", controls[1]);
+  const first = files.length === 1 && frontReady && !backReady ? 1 : 0;
   [...files].forEach((file, index) => updateSelection(controls[first + index], file));
-  choosingOnDesktop = true;
-  if (currentScan) renderScan(currentScan);
+  renderDesktopSlots();
 }
 
 choosePair?.addEventListener("change", () => {
@@ -185,23 +276,26 @@ dropPhotos?.addEventListener("drop", (event) => {
   chooseDesktopPhotos(event.dataTransfer.files);
 });
 
-desktopGrade?.addEventListener("click", async () => {
+async function requestDesktopGrade(message) {
   sendingGrade = true;
   desktopGrade.disabled = true;
-  showText(gradeMessage, "");
+  renderDesktopSlots();
+  showText(message, "");
   try {
     const response = await fetch(scanPage.dataset.grade, { method: "POST" });
     if (!response.ok) {
-      showText(gradeMessage, "Check that both photos are ready and try again.");
+      showText(message, "Check that both photos are ready and try again.");
     } else if (currentScan.stage === "waiting" || Object.keys(currentScan.side_errors).length) {
-      showText(gradeMessage, "Requested both original photos from the phone.");
+      showText(message, "Requested both original photos from the phone.");
     }
   } catch {
-    showText(gradeMessage, "Could not reach the laptop. Try again.");
+    showText(message, "Could not reach the laptop. Try again.");
   } finally {
     sendingGrade = false;
+    renderDesktopSlots();
   }
-});
+}
+desktopGrade?.addEventListener("click", () => requestDesktopGrade(gradeMessage));
 
 debugPreset?.addEventListener("click", async () => {
   if (!currentScan || uploading || requestingPreset) return;
@@ -469,12 +563,10 @@ function renderScan(scan) {
   banner.hidden = scan.stage === "waiting";
   const retake = scan.stage === "failed" && Object.keys(scan.side_errors).length > 0;
   const acceptingPhotos = scan.stage === "waiting" || retake;
-  scanPage.classList.toggle("choosing-local", !isPhone && choosingOnDesktop && acceptingPhotos);
   if (debugPreset) debugPreset.disabled = !acceptingPhotos || uploading || requestingPreset;
   const phonePaired = scan.phone_connected;
   const saved = scan.capture_id;
   const showRetry = scan.stage === "failed" && saved && !retake;
-  const showPhoneGrade = phonePaired && acceptingPhotos && !choosingOnDesktop;
   banner.dataset.tone = scan.stage === "failed" ? "warning"
     : scan.stage === "complete" ? "connected"
     : scan.stage === "waiting" ? "waiting" : "working";
@@ -482,37 +574,23 @@ function renderScan(scan) {
   showText(statusLine, scan.message);
   showText(captureId, saved ? `Capture ${saved.slice(0, 8)}…${saved.slice(-5)} saved` : "");
   captureId.title = saved || "";
-  footer.hidden = !(saved || showPhoneGrade);
+  footer.hidden = !saved;
   footer.classList.toggle("centered", !saved);
-  form.hidden = !acceptingPhotos || (!isPhone && !choosingOnDesktop);
+  form.hidden = !acceptingPhotos;
   if (connection) {
     connection.classList.toggle("connected", phonePaired);
     showText(connectionLabel, phonePaired ? "Phone: on" : "Phone: off");
   }
   if (!isPhone) {
-    waitingTools.hidden = !acceptingPhotos || (phonePaired && !choosingOnDesktop);
-    desktopGrade.hidden = !(showRetry || showPhoneGrade);
-    desktopGrade.disabled = sendingGrade || (!showRetry && !scan.phone_grade_ready);
-    desktopGrade.textContent = showRetry ? "Retry grading" : "Grade card";
+    waitingTools.hidden = !acceptingPhotos;
+    phoneLive.hidden = !acceptingPhotos;
+    desktopGrade.hidden = !showRetry;
+    desktopGrade.disabled = sendingGrade;
+    if (showRetry) desktopGrade.textContent = "Retry grading";
     if (!acceptingPhotos || (currentScan?.phone_connected && !phonePaired)) {
       showText(gradeMessage, "");
     }
   }
-  if (scanPhotos) {
-    scanPhotos.hidden = !acceptingPhotos || !(phonePaired || saved || Object.keys(scan.photos).length);
-  }
-  if (scanPhotos && !scanPhotos.hidden) {
-    for (const figure of scanPhotos.querySelectorAll("[data-photo-side]")) {
-      const url = scan.photos[figure.dataset.photoSide];
-      const image = figure.querySelector("img");
-      if (url && image.getAttribute("src") !== url) image.src = url;
-      image.hidden = !url;
-      figure.querySelector(".live-placeholder").hidden = Boolean(url);
-      figure.querySelector("figcaption").hidden = !url;
-      figure.classList.toggle("has-photo", Boolean(url));
-    }
-  }
-
   if (retake && scan.attempt !== currentScan?.attempt) {
     showText(uploadMessage, "");
     for (const side of Object.keys(scan.side_errors)) {
@@ -520,6 +598,7 @@ function renderScan(scan) {
       if (control) updateSelection(control, null);
     }
   }
+  if (!isPhone && acceptingPhotos) renderDesktopSlots(scan);
   scanErrors.replaceChildren(
     ...Object.entries(scan.side_errors).map(([side, message]) =>
       textElement("li", sideName(side) + " · " + message),
@@ -548,7 +627,7 @@ async function poll() {
       form.hidden = true;
       if (debugPreset) debugPreset.disabled = true;
       if (waitingTools) waitingTools.hidden = true;
-      if (scanPhotos) scanPhotos.hidden = true;
+      if (phoneLive) phoneLive.hidden = true;
       footer.hidden = true;
       showText(statusTitle, "");
       banner.dataset.tone = "warning";
@@ -556,20 +635,40 @@ async function poll() {
       return;
     }
     if (!response.ok) throw new Error("Status unavailable");
-    renderScan(await response.json());
+    const scan = await response.json();
+    if (phoneLive?.dataset.state === "reconnecting") phoneLive.dataset.state = "waiting";
+    renderScan(scan);
   } catch {
     scanAnimation.hidden = true;
     gradingProgress.hidden = true;
     showText(statusTitle, "");
-    banner.hidden = false;
-    showText(statusLine, "Reconnecting…");
+    banner.hidden = !isPhone;
+    if (isPhone) {
+      showText(statusLine, "Reconnecting…");
+    } else {
+      phoneLive.dataset.state = "reconnecting";
+      phoneLive.hidden = false;
+      showText(phoneLiveLabel, "Reconnecting to GrAIde");
+    }
   }
   if (currentScan?.stage !== "complete") window.setTimeout(poll, 900);
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (uploading || requestingPreset || !currentScan) return;
+  if (uploading || sendingGrade || requestingPreset || !currentScan) return;
+  if (!isPhone && submit.disabled) return;
+  const phonePhotos = new Map();
+  if (!isPhone) {
+    for (const [side, control] of sideControls) {
+      const url = availablePhonePhoto(currentScan, side, control);
+      if (!control.file && url) phonePhotos.set(side, url);
+    }
+    if (usesPhoneOriginals(currentScan, phonePhotos.size)) {
+      await requestDesktopGrade(uploadMessage);
+      return;
+    }
+  }
   const body = new FormData();
   body.set("attempt", currentScan.attempt);
   body.set("source", form.elements.source.value);
@@ -578,14 +677,14 @@ form.addEventListener("submit", async (event) => {
   for (const [side, control] of sideControls) {
     const { file } = control;
     let error = "";
-    if (!file) error = "Take or choose a photo.";
-    else if (file.size > maxBytes) error = "Choose a photo that is 12 MiB or smaller.";
+    if (!file && !phonePhotos.has(side)) error = "Take or choose a photo.";
+    else if (file?.size > maxBytes) error = "Choose a photo that is 12 MiB or smaller.";
     showText(control.error, error);
     if (error) {
       valid = false;
       if (debugIssue) validationIssues.push(`${sideName(side)} · ${error}`);
     }
-    else body.set(side, file);
+    else if (file) body.set(side, file);
   }
   if (debugIssue) showText(debugIssue, validationIssues.join(" "));
   if (!valid) return;
@@ -593,11 +692,23 @@ form.addEventListener("submit", async (event) => {
   uploading = true;
   if (debugPreset) debugPreset.disabled = true;
   submit.disabled = true;
+  if (!isPhone) renderDesktopSlots();
   for (const control of sideControls.values()) {
     for (const input of control.inputs) input.disabled = true;
   }
   showText(uploadMessage, "Uploading both photos…");
   try {
+    // The existing phone request submits its own pair. Mixed pairs use the available phone preview.
+    for (const [side, url] of phonePhotos) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        showText(sideControls.get(side).error, "This phone photo is no longer available. Retake it or choose a file.");
+        showText(uploadMessage, "");
+        return;
+      }
+      const photo = await response.blob();
+      body.set(side, photo, `${side}.${photo.type === "image/png" ? "png" : "jpg"}`);
+    }
     const response = await fetch(scanPage.dataset.upload, { method: "POST", body });
     const data = await response.json();
     for (const [side, message] of Object.entries(data.side_errors ?? {})) {
@@ -613,6 +724,7 @@ form.addEventListener("submit", async (event) => {
     for (const control of sideControls.values()) {
       for (const input of control.inputs) input.disabled = false;
     }
+    if (!isPhone) renderDesktopSlots();
   }
 });
 

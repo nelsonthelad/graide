@@ -13,6 +13,11 @@
   <link rel="preload" href="{{ url_for('static', filename='fonts/sora-600-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pokedex.css') }}">
+  <script>
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) document.documentElement.classList.add('no-anim');
+    });
+  </script>
 </head>
 <body{% block body_attrs %}{% endblock %}>
 <div class="ball-rain" aria-hidden="true">
