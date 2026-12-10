@@ -124,6 +124,7 @@ def grade_capture(
             {"label": label, "value": value}
             for label, value in zip(GRADE_LABELS, values, strict=True)
         ],
+        "card_stats": prediction.get("card_stats", {}),
         "criteria": [*prepared.get("criteria", []), *prediction.get("criteria", [])],
         "annotations": [
             {

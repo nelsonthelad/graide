@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · GrAIde</title>
+  {# Opt in before external styles load so navigation can capture both pages. #}
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+    }
+  </style>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/sora-600-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pokedex.css') }}">
 </head>

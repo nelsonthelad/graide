@@ -150,7 +150,7 @@ def train(manifest: Path, summary: Path, output: Path, report_path: Path) -> dic
 
 def load_forest_model(path: Path, device: str = "cpu"):
     """Load a saved forest and return the demo's ``predict(front, back)``."""
-    from ..explainability import annotate, centering_cap, explain
+    from ..explainability import annotate, centering_cap, explain, mean_whitening
 
     bundle = joblib.load(path)
     if not isinstance(bundle, dict) or bundle.get("format") != FORMAT:
@@ -178,6 +178,11 @@ def load_forest_model(path: Path, device: str = "cpu"):
         annotate(front, back, sides, evidence)
         return {
             "probabilities": dict(zip(GRADE_CLASSES, map(float, proba), strict=True)),
+            "card_stats": {
+                "centering_cap": cap,
+                "corner_whitening": mean_whitening(sides, "corner_whitening"),
+                "edge_whitening": mean_whitening(sides, "edge_whitening"),
+            },
             "criteria": explain(sides, bundle),
             "annotations": [
                 {

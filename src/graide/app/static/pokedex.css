@@ -38,7 +38,8 @@
 }
 
 .dex-shell {
-  width: min(calc(100% - 40px), 1424px);
+  /* Keep the upload shell wider than the landing shell at intermediate widths. */
+  width: min(calc(100% - 2 * var(--compact)), max(1144px, calc(100% - 40px)), 1424px);
   margin: clamp(16px, 3vw, 36px) auto;
   padding: clamp(14px, 2.3vw, 34px);
   border: 1px solid #9e1530;
@@ -176,6 +177,35 @@
 .dex-blocks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
 .dex-blocks i { height: 10px; border-radius: 1px; background: #355546; }
 .dex-blocks .lit { background: #73dd99; }
+.card-stats {
+  grid-column: 1 / -1;
+  padding: var(--panel-padding);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  background: var(--screen-deep);
+}
+.card-stats dl { display: grid; gap: var(--inline); margin: var(--inline) 0 0; }
+.card-stats dl > div {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--inline);
+}
+.card-stats dt { font-size: .875rem; font-weight: 650; }
+.card-stats dd {
+  display: grid;
+  grid-template-columns: minmax(6rem, 21rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--inline);
+  margin: 0;
+}
+.card-stats .dex-blocks i {
+  background: linear-gradient(to right, #73dd99 var(--segment-fill, 0%), #355546 0);
+}
+.stat-reading { color: var(--screen-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 680px) {
+  .card-stats dd { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
 
 .dex-controls { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 6px 4px; }
 .dex-dpad {
@@ -280,11 +310,30 @@ body {
 #grading-progress::-moz-progress-bar { background: var(--screen-green); }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+  body:is(.home-page, :has(.desktop-scan)) .dex-shell { view-transition-name: dex-shell; }
+  body:is(.home-page, :has(.desktop-scan)) .dex-shell > main { view-transition-name: dex-screen; }
+  ::view-transition-group(dex-shell), ::view-transition-group(dex-screen) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(.22, .75, .3, 1);
+  }
+  ::view-transition-old(dex-screen) {
+    animation: dex-screen-out 160ms ease-in both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(dex-screen) {
+    animation: dex-screen-in 260ms ease-out 160ms both;
+    mix-blend-mode: normal;
+  }
   .dex-shell > main { animation: screen-arrive 260ms cubic-bezier(.22,.7,.3,1); }
+  :root:active-view-transition .dex-shell > main { animation: none; }
   #scan-status[data-tone="working"], #scan-status[data-tone="warning"],
   #results:not([hidden]) { animation: screen-arrive 240ms ease-out; }
+}
+@keyframes dex-screen-out { to { opacity: 0; } }
+@keyframes dex-screen-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes screen-arrive {
   from { opacity: .45; transform: translateY(6px); }
@@ -298,7 +347,7 @@ body {
 }
 
 @media (max-width: 760px) {
-  .dex-shell { width: calc(100% - 2 * var(--compact)); margin: var(--inline) auto; padding: var(--inline); border-radius: 22px; }
+  .dex-shell { margin: var(--inline) auto; padding: var(--inline); border-radius: 22px; }
   .dex-shell .topbar { min-height: 68px; gap: 5px; padding-bottom: 10px; }
   .dex-shell .intro { padding: clamp(18px, 5vw, 34px); }
   .dex-shell .start-layout { grid-template-columns: 1fr; }

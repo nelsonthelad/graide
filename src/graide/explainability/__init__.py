@@ -64,6 +64,14 @@ def centering_lines(sides: dict[str, SideMeasurement]) -> list[str]:
     return lines
 
 
+def mean_whitening(sides: dict[str, SideMeasurement], kind: str) -> float:
+    return float(
+        np.mean(
+            [value for side in sides.values() for value in getattr(side, kind).values()]
+        )
+    )
+
+
 def whitening_lines(sides: dict[str, SideMeasurement]) -> list[str]:
     lines = []
     for kind, label in (("edge_whitening", "Edges"), ("corner_whitening", "Corners")):
@@ -75,9 +83,7 @@ def whitening_lines(sides: dict[str, SideMeasurement]) -> list[str]:
             ),
             key=lambda item: item[2],
         )
-        mean = np.mean(
-            [v for side in sides for v in getattr(sides[side], kind).values()]
-        )
+        mean = mean_whitening(sides, kind)
         if worst < 0.02:
             lines.append(
                 f"{label}: no pale spots found where the border colour should be."

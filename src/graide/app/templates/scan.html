@@ -133,6 +133,20 @@
         <h3>Grade probabilities</h3>
         <ul id="probabilities"></ul>
       </div>
+      <section class="card-stats" aria-labelledby="card-stats-heading">
+        <h3 id="card-stats-heading">Card stats</h3>
+        <dl>
+          {% for stat in ("Centering", "Corners", "Edges", "Surface") %}
+          <div data-card-stat="{{ stat | lower }}">
+            <dt>{{ stat }}</dt>
+            <dd>
+              <span class="dex-blocks" aria-hidden="true">{% for segment in range(10) %}<i></i>{% endfor %}</span>
+              <span class="stat-reading">Not assessed</span>
+            </dd>
+          </div>
+          {% endfor %}
+        </dl>
+      </section>
     </div>
     <div id="evidence" class="panel result-section" hidden>
       <h3>Grading evidence</h3>

@@ -385,6 +385,33 @@ function renderCriteria(criteria, explanations) {
   }
 }
 
+function renderCardStats(stats) {
+  function setStat(name, fraction, description) {
+    const row = document.querySelector(`[data-card-stat="${name}"]`);
+    row.querySelector(".stat-reading").textContent = description;
+    row.querySelectorAll(".dex-blocks i").forEach((segment, index) => {
+      const fill = Math.max(0, Math.min(1, fraction * 10 - index));
+      segment.style.setProperty("--segment-fill", `${fill * 100}%`);
+    });
+  }
+
+  function showWhitening(name, whitening) {
+    const clear = 1 - whitening;
+    setStat(name, clear, `${(clear * 100).toFixed(1)}% without pale spots in checked areas`);
+  }
+
+  if (Number.isFinite(stats.centering_cap)) {
+    const grade = stats.centering_cap === 6 ? "6 or below" : stats.centering_cap;
+    setStat("centering", stats.centering_cap / 10, `Centering limit · PSA ${grade}`);
+  }
+  if (Number.isFinite(stats.weakest_corner)) {
+    setStat("corners", stats.weakest_corner / 10, `Weakest corner estimate · PSA ${stats.weakest_corner.toFixed(1)}`);
+  } else if (Number.isFinite(stats.corner_whitening)) {
+    showWhitening("corners", stats.corner_whitening);
+  }
+  if (Number.isFinite(stats.edge_whitening)) showWhitening("edges", stats.edge_whitening);
+}
+
 function renderResult(result) {
   const probabilities = document.querySelector("#probabilities");
   const criteria = document.querySelector("#criteria");
@@ -407,6 +434,7 @@ function renderResult(result) {
     row.append(textElement("span", label), meter, probabilityReadout(value, index * 80, meter));
     probabilities.append(row);
   }
+  renderCardStats(result.card_stats ?? {});
   renderCriteria(criteria, result.criteria);
   annotations.hidden = !result.annotations.length;
   for (const { caption, url } of result.annotations) {

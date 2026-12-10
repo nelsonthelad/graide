@@ -269,6 +269,7 @@ def load_grade_model(path: Path, device: str = "cpu"):
         annotate,
         centering_cap,
         centering_lines,
+        mean_whitening,
         whitening_lines,
     )
 
@@ -322,6 +323,11 @@ def load_grade_model(path: Path, device: str = "cpu"):
         annotate(front, back, sides, evidence, corner_scores=corners)
         return {
             "probabilities": dict(zip(GRADE_CLASSES, map(float, proba), strict=True)),
+            "card_stats": {
+                "centering_cap": cap,
+                "weakest_corner": worst[0],
+                "edge_whitening": mean_whitening(sides, "edge_whitening"),
+            },
             "criteria": criteria,
             "annotations": [
                 {

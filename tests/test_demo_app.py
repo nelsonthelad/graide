@@ -311,6 +311,11 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
                     "6_or_below": 0.1,
                 },
                 "criteria": ["Centering measurement available"],
+                "card_stats": {
+                    "centering_cap": 9,
+                    "weakest_corner": 8.5,
+                    "edge_whitening": 0.02,
+                },
                 "annotations": [{"caption": "Back centering", "path": back_path}],
             }
 
@@ -343,6 +348,13 @@ def test_shared_pipeline_retake_and_result(demo, monkeypatch):
         "10",
     ]
     assert result["criteria"] == ["Centering measurement available"]
+    assert result["card_stats"] == {
+        "centering_cap": 9,
+        "weakest_corner": 8.5,
+        "edge_whitening": 0.02,
+    }
+    phone_path = scan.replace("/scans/", "/capture/")
+    assert phone.get(phone_path + "/status").json["result"]["card_stats"] == result["card_stats"]
     assert [item["caption"] for item in result["annotations"]] == [
         "Front card boundary",
         "Back centering",
