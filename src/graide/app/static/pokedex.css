@@ -18,6 +18,11 @@
   --bezel: #a6b6a4;
   --yellow: #ffcb05;
   --led-type: "Press Start 2P", ui-monospace, monospace;
+  --readout-type: "VT323", ui-monospace, monospace;
+  --pixel-size: clamp(.55rem, .7cqi, .7rem);
+  --readout-size: clamp(1.1rem, 1.5cqi, 1.5rem);
+  --pixel-ink: #6fe39a;
+  --button-yellow: #ffd83d;
   --ink: var(--screen-ink);
   --muted: var(--screen-muted);
   --surface: #142e25;
@@ -81,7 +86,13 @@
 .dex-shell .topbar > :last-child:not(.brand) { justify-self: end; }
 .home-page .dex-shell .topbar { padding-bottom: clamp(6px, 1cqi, 14px); }
 .home-page .dex-shell #debug-toggle { min-height: 36px; padding-block: 5px; }
-.dex-shell .brand { font-size: clamp(1.2rem, 2.6cqi, 2.6rem); color: #fff8ef; letter-spacing: -.035em; }
+.dex-shell .brand {
+  font-size: clamp(1.2rem, 2.6cqi, 2.6rem);
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -.035em;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .2);
+}
 .dex-shell .connection, .dex-shell .connection.connected {
   color: var(--screen-ink);
   padding: 8px 10px;
@@ -126,10 +137,10 @@
 .dex-shell .start-layout { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--dex-block-space); }
 .dex-shell .intro { justify-content: center; padding: var(--dex-block-space) var(--dex-space); gap: var(--dex-block-space); }
 .dex-shell .intro h1, .dex-shell .scan-heading h1 { font-size: clamp(2rem, 5cqi, 5rem); }
-.dex-shell .intro h1 { color: var(--screen-ink); }
+.dex-shell h1 { color: #eaffef; font-weight: 800; letter-spacing: -.03em; line-height: 1.02; }
 .dex-shell .intro h1 span { color: inherit; }
-.dex-shell .intro h1 em { color: var(--yellow); font-style: normal; }
-.dex-shell .intro > p { max-width: 44ch; font-size: clamp(.95rem, 1.2cqi, 1.25rem); }
+.dex-shell .intro h1 em { color: var(--button-yellow); font-style: normal; }
+.dex-shell .intro > p { max-width: 44ch; font-size: clamp(1rem, 1.4cqi, 1.25rem); font-weight: 400; color: #a7d8b5; }
 .dex-shell .intro > p, .dex-shell .intro form { margin: 0; }
 @container dex (min-width: 760px) {
   .dex-shell .start-layout {
@@ -204,9 +215,9 @@
   border: 1px solid #4a795e;
   border-radius: 9px;
 }
-.example-grade .example-tag { display: inline-block; margin-bottom: 4px; padding: 2px 6px; border: 1px solid var(--screen-line); border-radius: 4px; color: var(--screen-muted); font-size: .72rem; letter-spacing: .06em; }
-.example-grade strong { display: block; font-family: var(--led-type); color: var(--screen-green); font-size: clamp(.9rem, 1.45cqi, 1.5rem); line-height: 1.3; }
-.example-grade strong span { margin-top: 4px; color: var(--yellow); font-size: clamp(.6875rem, 1cqi, .875rem); }
+.example-grade .example-tag { display: inline-block; margin-bottom: 4px; padding: 2px 6px; border: 1px solid var(--screen-line); border-radius: 4px; }
+.example-grade strong { display: block; }
+.example-grade strong span { display: block; margin-top: 4px; white-space: nowrap; }
 .example-meters { display: grid; gap: clamp(4px, .6dvh, 6px); }
 .example-meters > div { display: grid; grid-template-columns: minmax(56px,.7fr) minmax(40px,1fr); align-items: center; gap: 6px; }
 .example-meters > div > span:first-child { font-size: .75rem; color: var(--screen-ink); }
@@ -274,8 +285,8 @@
 .dex-shell .preview, .dex-shell .placeholder svg { color: var(--screen-green); }
 .dex-shell .grade-summary { background: var(--screen-deep); color: var(--screen-green); }
 .dex-shell .grade-summary h2, .dex-shell .grade-summary a { color: var(--screen-muted); }
-.dex-shell #grade { font-family: var(--led-type); font-size: clamp(1.15rem, 3.2vw, 2.55rem); line-height: 1.6; overflow-wrap: anywhere; text-transform: uppercase; }
-.dex-shell #grade small { display: block; color: var(--yellow); font-size: .75rem; letter-spacing: 0; }
+.dex-shell #grade { overflow-wrap: anywhere; text-transform: uppercase; }
+.dex-shell #grade small { display: block; }
 .dex-shell meter::-webkit-meter-bar { background: #365447; }
 .dex-shell meter::-webkit-meter-optimum-value { background: #73dd99; }
 .dex-shell meter::-moz-meter-bar { background: #73dd99; }
@@ -386,7 +397,6 @@ body.home-page { display: grid; min-height: 100dvh; place-items: center; }
   .dex-shell .connection svg { display: none; }
   .dex-shell .topbar { grid-template-columns: auto auto minmax(0, 1fr); }
   .dex-shell .sample-sheet { border-width: 4px; }
-  .dex-shell .sample-sheet figcaption { font-family: "Segoe UI", system-ui, sans-serif; font-size: .75rem; }
   .dex-shell .desktop-scan > .scan-heading > div { flex: 1 1 150px; }
   .dex-shell .desktop-scan > .scan-heading button { padding-inline: 8px; font-size: .78rem; }
   .dex-shell .phone-scan .capture-instructions { margin-bottom: 12px; font-size: .78rem; }
@@ -444,7 +454,8 @@ body:has(.desktop-scan) #connection { display: none; }
   min-width: 0;
 }
 .capture-title { text-align: center; }
-.card-workspace #submit-photos { width: 100%; margin-top: auto; }
+.card-workspace .photo-tip { margin-top: auto; text-align: center; }
+.card-workspace #submit-photos { width: 100%; }
 .capture-workspace h2 {
   font-size: clamp(1.125rem, 1.65cqi, 1.5rem);
   letter-spacing: -.025em;
@@ -624,6 +635,12 @@ body:has(.desktop-scan) #connection { display: none; }
     flex: 1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .desktop-scan :is(.capture-title, #pairing > h2) {
+    position: relative;
+    inset-block-start: 4px;
+  }
+  .desktop-scan .card-slot-pair { margin-top: 8px; }
+  .card-workspace #submit-photos { margin-top: 16px; }
   .desktop-scan .card-slot {
     /* Reserve room for the drop row and controls while keeping each slot portrait. */
     --slot-height: max(180px, 100dvh - 424px - 17cqi);
@@ -631,4 +648,76 @@ body:has(.desktop-scan) #connection { display: none; }
   }
   .desktop-scan .card-slot:first-child { justify-self: end; }
   .desktop-scan .card-slot:last-child { justify-self: start; }
+}
+
+.dex-shell :is(h2, h3, figcaption, legend, .sample > span, .example-tag, .pairing-chip,
+  .connection, .secondary, .file-control:not(.primary), .price-table th, #grade small, .example-grade strong span) {
+  font-family: var(--led-type);
+  font-size: var(--pixel-size);
+  font-weight: 400;
+  letter-spacing: .05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--pixel-ink);
+}
+.dex-shell :is(#grade small, .example-grade strong span) {
+  color: var(--button-yellow);
+  text-shadow: none;
+}
+.dex-shell :is(.example-meters > div > span:first-child, .card-stats dt, .stat-reading,
+  .price-table td, .price-form label, #price-expected, .secondary-text, .capture-instructions,
+  .status-line strong, .status-line p, #upload-message, #grade-message, #price-message, .scan-footer,
+  input[type="url"], input[type="text"], select) {
+  font-family: var(--readout-type);
+  font-size: var(--readout-size);
+  font-weight: 400;
+}
+.dex-shell :is(.example-meters > div > span:first-child, .card-stats dt) {
+  text-transform: uppercase;
+  color: #bff0cd;
+}
+.dex-shell :is(.example-grade strong, #grade) {
+  font-family: var(--readout-type);
+  font-size: clamp(3rem, 5.5cqi, 5rem);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: .9;
+  color: #5dff8f;
+  text-shadow: 0 0 14px rgba(93, 255, 143, .6);
+}
+@container dex (width < 480px) {
+  .dex-shell .example-grade strong {
+    font-size: clamp(2.25rem, 12cqi, 3rem);
+    white-space: nowrap;
+  }
+  .dex-shell .example-meters > div > span:first-child { letter-spacing: -.055em; }
+}
+
+.dex-shell :is(.intro button, #submit-photos, #desktop-grade) {
+  font-family: Inter, system-ui, sans-serif;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: clamp(12px, 1.3cqi, 18px) clamp(20px, 2.2cqi, 30px);
+}
+.dex-shell :is(.intro button, #submit-photos, #desktop-grade):not(:disabled) {
+  background: var(--button-yellow);
+  color: #3a2200;
+  box-shadow: 0 6px 0 #b8920f, 0 0 24px rgba(255, 216, 61, .3);
+}
+.dex-shell :is(.intro button, #submit-photos, #desktop-grade):hover:not(:disabled) {
+  background: #ffe265;
+}
+.dex-shell :is(.intro button, #submit-photos, #desktop-grade):active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b8920f;
+}
+.dex-shell :is(button.secondary, .file-control:not(.primary)) {
+  border-radius: 10px;
+}
+.dex-shell :is(button.secondary:not(:disabled), .file-control:not(.primary):not(:has(input:disabled))) {
+  box-shadow: 0 4px 0 var(--screen-deep);
+}
+.dex-shell :is(button.secondary:not(:disabled), .file-control:not(.primary):not(:has(input:disabled))):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--screen-deep);
 }

@@ -1,23 +1,22 @@
 @font-face {
-  font-family: "Sora";
-  src: url("fonts/sora-600-latin.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("fonts/inter-400-800-latin.woff2") format("woff2");
   font-style: normal;
-  font-weight: 600;
-  font-display: optional;
+  font-weight: 400 800;
+  font-display: swap;
 }
 
 @font-face {
-  font-family: "Sora";
-  src: url("fonts/sora-600-latin-ext.woff2") format("woff2");
+  font-family: "VT323";
+  src: url("fonts/vt323-400-latin.woff2") format("woff2");
   font-style: normal;
-  font-weight: 600;
-  font-display: optional;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-weight: 400;
+  font-display: swap;
 }
 
 :root {
   color-scheme: light;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: Inter, system-ui, sans-serif;
   font-synthesis: none;
   color: #252137;
   background: #faf8f4;
@@ -28,7 +27,7 @@
   --line: #ded9e6;
   --field-edge: #9382ab;
   --deep: #272041;
-  --display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --display: Inter, system-ui, sans-serif;
   --action: #5636a2;
   --action-hover: #422784;
   --wash: #eee8fb;
