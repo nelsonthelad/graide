@@ -412,13 +412,17 @@ def create_app(
             if scan.result is None or scan.capture is None:
                 return {"message": "Grade the card first."}, 409
             capture_id = scan.capture.id
-        cache = app.extensions.setdefault("card_guesses", {})
-        if capture_id not in cache:
-            from ..identify import identify
+            # The laptop and the phone both ask once results show; read the card only once.
+            guess = app.extensions.setdefault("card_guesses", {}).setdefault(
+                capture_id, {"lock": Lock()}
+            )
+        with guess["lock"]:
+            if "card" not in guess:
+                from ..identify import identify
 
-            front = next(iter(sorted((output_root / capture_id).glob("rectified-front.*"))), None)
-            cache[capture_id] = identify(front) if front else None
-        return {"card": cache[capture_id]}
+                front = next(iter(sorted((output_root / capture_id).glob("rectified-front.*"))), None)
+                guess["card"] = identify(front) if front else None
+        return {"card": guess["card"]}
 
     def price_client():
         if "price_client" not in app.extensions:

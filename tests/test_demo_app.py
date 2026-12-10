@@ -531,3 +531,63 @@ def test_debug_preset_runs_the_paired_model_without_uploads(demo):
     for side in ("front", "back"):
         assert (outputs / capture_id / f"rectified-{side}.png").is_file()
         assert laptop.get(diagnostics["images"][side][0]["url"]).status_code == 200
+
+
+def test_identify_reads_the_card_once_for_laptop_and_phone(tmp_path, monkeypatch):
+    import threading
+
+    import graide.identify
+
+    checkpoint = tmp_path / "paired.pt"
+    checkpoint.write_bytes(b"x")
+    app = create_app(
+        capture_root=tmp_path / "o", output_root=tmp_path / "i", checkpoint=checkpoint
+    )
+    app.testing = True
+
+    def preprocess(*, capture_id, image_paths, output_dir, source):
+        (output_dir / "rectified-front.png").write_bytes(image_bytes("PNG"))
+        return {
+            "rectified_paths": {
+                "front": "rectified-front.png",
+                "back": "rectified-front.png",
+            }
+        }
+
+    def load_model(path, *, device):
+        return lambda f, b: {
+            "probabilities": {"10": 1.0, "9": 0, "8": 0, "7": 0, "6_or_below": 0}
+        }
+
+    reads = []
+
+    def slow_identify(front):
+        reads.append(front)
+        time.sleep(0.2)
+        return {"name": "Riolu", "query": "Riolu 76/132"}
+
+    monkeypatch.setattr(
+        graide.preprocessing, "preprocess_capture", preprocess, raising=False
+    )
+    monkeypatch.setattr(graide.models, "load_paired_model", load_model, raising=False)
+    monkeypatch.setattr(graide.identify, "identify", slow_identify)
+    try:
+        client = app.test_client()
+        scan = start_scan(client)
+        assert upload(client, scan, image_bytes(), image_bytes(color=(230, 130, 40))).status_code == 202
+        assert finished(client, scan)["stage"] == "complete"
+        answers = []
+        threads = [
+            threading.Thread(
+                target=lambda: answers.append(app.test_client().get(scan + "/identify").json)
+            )
+            for _ in range(2)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert len(reads) == 1
+        assert [a["card"]["query"] for a in answers] == ["Riolu 76/132"] * 2
+    finally:
+        app.extensions["grading_executor"].shutdown()
