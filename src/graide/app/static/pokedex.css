@@ -86,12 +86,10 @@
 .dex-shell .topbar > :last-child:not(.brand) { justify-self: end; }
 .home-page .dex-shell .topbar { padding-bottom: clamp(6px, 1cqi, 14px); }
 .home-page .dex-shell #debug-toggle { min-height: 36px; padding-block: 5px; }
-.dex-shell .brand {
-  font-size: clamp(1.2rem, 2.6cqi, 2.6rem);
-  font-weight: 800;
-  color: #fff;
-  letter-spacing: -.035em;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, .2);
+.brand img {
+  display: block;
+  width: clamp(90px, 15cqi, 192px);
+  height: auto;
 }
 .dex-shell .connection, .dex-shell .connection.connected {
   color: var(--screen-ink);
@@ -401,6 +399,9 @@ body.home-page { display: grid; min-height: 100dvh; place-items: center; }
   .dex-shell .desktop-scan > .scan-heading button { padding-inline: 8px; font-size: .78rem; }
   .dex-shell .phone-scan .capture-instructions { margin-bottom: 12px; font-size: .78rem; }
   .dex-shell .phone-scan .preview { height: clamp(110px, 30cqi, 140px); }
+}
+@container dex (width < 290px) {
+  .topbar #debug-toggle { grid-column: 1 / -1; }
 }
 
 .dex-shell .desktop-scan .scan-heading h1 {

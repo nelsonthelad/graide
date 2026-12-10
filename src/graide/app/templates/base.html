@@ -57,7 +57,9 @@
         <span class="dex-lens"></span>
         <span class="dex-leds"><i></i><i></i><i></i></span>
       </div>
-      <a class="brand" href="{{ url_for('home') }}">GrAIde</a>
+      <a class="brand" href="{{ url_for('home') }}">
+        <img src="{{ url_for('static', filename='graide-logo.png') }}" width="512" height="234" alt="GrAIde home">
+      </a>
       {% block header_actions %}
       <div id="connection" class="connection" role="status">
         <span class="connection-led" aria-hidden="true"></span>
