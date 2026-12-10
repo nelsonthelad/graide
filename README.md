@@ -1,5 +1,7 @@
 # GrAIde
 
+<img src="src/graide/app/static/graide-logo.png" alt="GrAIde logo" width="256">
+
 Explainable PSA grade prediction for Pokémon cards.
 
 COMP3106A · Fall 2026
