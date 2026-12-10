@@ -236,3 +236,70 @@ def test_query_variants_loosen_the_number():
         "Castform Sunny Form",
     ]
     assert query_variants("pikachu") == ["pikachu"]
+
+
+def test_manual_prices_ignore_leading_zeros(tmp_path):
+    path = tmp_path / "manual.csv"
+    path.write_text(
+        "query,name,set_name,raw,psa6,psa7,psa8,psa9,psa10,source\n"
+        "riolu 076/132,Riolu,Mega Evolution,0.30,,,,9,25,hand\n",
+        encoding="utf-8",
+    )
+    # OCR reads the number without its leading zero.
+    assert manual_prices("Riolu 76/132", path).psa[10].median_usd == 25
+
+
+def test_save_writes_a_row_the_app_can_use(tmp_path):
+    from graide.pricing import save_manual_prices
+
+    path = tmp_path / "manual.csv"
+    prices = parse_prices(PRICES, "pi_16322")
+    save_manual_prices("Charizard 004/102", prices, path)
+    save_manual_prices("charizard 4/102", prices, path)  # same card: replaced, not added
+    assert path.read_text(encoding="utf-8").count("charizard") == 1
+    saved = manual_prices("Charizard 4/102", path)
+    assert saved.raw.median_usd == 420.0 and saved.psa[9].median_usd == 2600.0
+    assert saved.source.startswith("PokeInvest, saved ")
+    assert price_summary(saved, 9)["attribution"] is not None
+
+
+def test_offline_uses_an_older_saved_answer(tmp_path, monkeypatch):
+    import hashlib
+    import os
+    from urllib.error import URLError
+
+    from graide.pricing import CACHE_SECONDS
+
+    calls = []
+
+    def offline(request, timeout):
+        calls.append(request.full_url)
+        raise URLError("no network")
+
+    client = PriceClient(api_key="k", cache_dir=tmp_path)
+    monkeypatch.setattr("graide.pricing.urlopen", offline)
+    with pytest.raises(PriceError, match="internet"):
+        client.search("charizard")
+    # A day-old answer is refreshed when online, but used when offline.
+    url = "https://www.pokeinvest.io/api/search?q=charizard"
+    cache = tmp_path / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".json")
+    cache.write_text(json.dumps({"results": [{"pokeinvest_id": "pi_1", "name": "Charizard"}]}))
+    old = cache.stat().st_mtime - CACHE_SECONDS - 60
+    os.utime(cache, (old, old))
+    assert client.search("charizard")[0]["id"] == "pi_1"
+    assert len(calls) == 2
+
+
+def test_manual_prices_match_the_number_when_ocr_misreads_the_name(tmp_path):
+    path = tmp_path / "manual.csv"
+    path.write_text(
+        "query,name,set_name,raw,psa6,psa7,psa8,psa9,psa10,source\n"
+        "raticate 061/088,Raticate,Set,0.10,,,,4,9,hand\n"
+        "bloodmoon ursaluna ex,Bloodmoon Ursaluna ex,Set,3,,,,20,60,hand\n",
+        encoding="utf-8",
+    )
+    assert manual_prices("61/088", path).name == "Raticate"
+    assert manual_prices("Ratcate 61/88", path).name == "Raticate"
+    assert manual_prices("Pikachu 62/088", path) is None
+    assert manual_prices("Bloodmoon Ursaluna", path).name == "Bloodmoon Ursaluna ex"
+    assert manual_prices("ex", path) is None

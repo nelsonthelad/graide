@@ -185,15 +185,38 @@ def query_variants(query: str) -> list[str]:
 # ---- manual prices ----
 
 
+def _normalise(query: str) -> str:
+    """Lower case, single spaces, and no leading zeros in numbers ("020/191" -> "20/191")."""
+    text = " ".join(query.lower().split())
+    return re.sub(r"\b0+(\d)", r"\1", text)
+
+
+def _card_number(text: str) -> str | None:
+    match = re.search(r"(\d+)\s*/\s*(\d+)", text)
+    return f"{int(match.group(1))}/{int(match.group(2))}" if match else None
+
+
+def _matches(key: str, typed: str) -> bool:
+    """Same text, or the same card number: OCR often misreads the name but not "61/88"."""
+    if not key:
+        return False
+    if key == typed or key in typed:
+        return True
+    number = _card_number(typed)
+    if number:
+        return number == _card_number(key)
+    return len(typed) >= 4 and typed in key  # name read but no number, e.g. "bloodmoon ursaluna"
+
+
 def manual_prices(query: str, path: Path = MANUAL_PRICES) -> CardPrices | None:
-    """A hand-entered row whose ``query`` appears in (or equals) the typed card."""
+    """A hand-entered row whose ``query`` appears in the typed card or has its number."""
     if not path.is_file():
         return None
-    typed = " ".join(query.lower().split())
+    typed = _normalise(query)
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            key = " ".join(row.get("query", "").lower().split())
-            if key and (key == typed or key in typed):
+            key = _normalise(row.get("query", ""))
+            if _matches(key, typed):
                 psa = {}
                 for g in range(1, 11):
                     value = _number(row.get(f"psa{g}"))
@@ -209,6 +232,37 @@ def manual_prices(query: str, path: Path = MANUAL_PRICES) -> CardPrices | None:
                     source=row.get("source") or "entered by hand",
                 )
     return None
+
+
+MANUAL_COLUMNS = ["query", "name", "set_name", "raw", *(f"psa{g}" for g in range(6, 11)), "source"]
+
+
+def save_manual_prices(query: str, prices: CardPrices, path: Path = MANUAL_PRICES) -> None:
+    """Write (or replace) the row for ``query`` so the demo has prices without internet."""
+    key = _normalise(query)
+    rows = []
+    if path.is_file():
+        with path.open(newline="", encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(f) if _normalise(r.get("query", "")) != key]
+
+    def cell(entry):
+        return f"{entry.median_usd:.2f}" if entry is not None else ""
+
+    rows.append(
+        {
+            "query": key,
+            "name": prices.name,
+            "set_name": prices.set_name,
+            "raw": cell(prices.raw),
+            **{f"psa{g}": cell(prices.psa.get(g)) for g in range(6, 11)},
+            "source": f"{prices.source}, saved {time.strftime('%Y-%m-%d')}",
+        }
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=MANUAL_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 # ---- service client ----
@@ -239,6 +293,8 @@ class PriceClient:
         if cache.is_file() and time.time() - cache.stat().st_mtime < CACHE_SECONDS:
             return json.loads(cache.read_text(encoding="utf-8"))
         if needs_key and not self.api_key:
+            if cache.is_file():  # an older saved answer beats asking for a key
+                return json.loads(cache.read_text(encoding="utf-8"))
             raise PriceError(
                 "Add POKEINVEST_API_KEY to .env to look up prices (free key at pokeinvest.io)."
             )
@@ -270,6 +326,9 @@ class PriceClient:
                 f"The price service answered with HTTP {exc.code}."
             ) from exc
         except (URLError, TimeoutError, OSError) as exc:
+            # Offline (e.g. at the demo): an older saved answer beats no prices.
+            if cache.is_file():
+                return json.loads(cache.read_text(encoding="utf-8"))
             raise PriceError(
                 "Could not reach the price service. Check the internet connection."
             ) from exc
@@ -290,14 +349,16 @@ class PriceClient:
             card_id,
         )
 
-    def lookup(self, query: str) -> tuple[CardPrices, list[dict]]:
+    def lookup(
+        self, query: str, *, use_manual: bool = True
+    ) -> tuple[CardPrices, list[dict]]:
         """Prices for the best match, plus the other matches so the user can check."""
         query = query.strip()
         if not query:
             raise PriceError(
                 "Type the card's name and number, for example: castform 020/191."
             )
-        manual = manual_prices(query)
+        manual = manual_prices(query) if use_manual else None
         if manual is not None:
             return manual, []
         matches = []
@@ -346,7 +407,7 @@ def price_summary(
         "grades": rows,
         "expected_graded_value": expected,
         "source": prices.source,
-        "attribution": ATTRIBUTION if prices.source == "PokeInvest" else None,
+        "attribution": ATTRIBUTION if prices.source.startswith("PokeInvest") else None,
         "other_matches": list(alternatives),
     }
 
@@ -357,15 +418,42 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Look up raw and PSA prices for a card."
     )
-    parser.add_argument("query", help='card name and number, e.g. "castform 020/191"')
+    parser.add_argument(
+        "query",
+        nargs="+",
+        help='card name and number, e.g. "castform 020/191" (quote each card)',
+    )
     parser.add_argument(
         "--grade", default="9", help="predicted grade (6 or below = 6, then 7 to 10)"
     )
     parser.add_argument(
         "--show-raw-json", action="store_true", help="print the service's raw answers"
     )
+    parser.add_argument(
+        "--save",
+        action="store_true",
+        help=f"look each card up online and save its prices to {MANUAL_PRICES.name} "
+        "so the demo shows them without internet or an API key",
+    )
     args = parser.parse_args(argv)
     client = PriceClient()
+    if args.save:
+        failed = 0
+        for query in args.query:
+            try:
+                prices, _ = client.lookup(query, use_manual=False)
+            except PriceError as exc:
+                print(f"{query}: {exc}")
+                failed += 1
+                continue
+            save_manual_prices(query, prices)
+            raw = f"${prices.raw.median_usd:,.2f}" if prices.raw else "no raw sales"
+            print(f"{query}: saved {prices.name} ({prices.set_name}), raw {raw}, "
+                  f"PSA {', '.join(str(g) for g in sorted(prices.psa) if g >= 6) or 'none'}")
+        return 1 if failed else 0
+    if len(args.query) > 1:
+        parser.error("look up one card at a time, or add --save to save several")
+    args.query = args.query[0]
     try:
         if args.show_raw_json:
             search = client._get(
