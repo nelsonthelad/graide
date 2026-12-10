@@ -14,6 +14,31 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='pokedex.css') }}">
   <script>
+    (() => {
+      const homePath = {{ url_for('home') | tojson }};
+      const scanPrefix = {{ url_for('new_scan') | tojson }} + "/";
+
+      function setTransitionDirection(transition, activation) {
+        if (!transition || !activation?.entry?.url) return;
+        const from = activation.from?.url ? new URL(activation.from.url).pathname : null;
+        const to = new URL(activation.entry.url).pathname;
+        if (to.startsWith(scanPrefix) && (!from || from === homePath)) {
+          transition.types?.add("forward");
+        } else if (to === homePath && (!from || from.startsWith(scanPrefix))) {
+          transition.types?.add("back");
+        } else {
+          transition.skipTransition();
+        }
+      }
+
+      window.addEventListener('pageswap', event => {
+        setTransitionDirection(event.viewTransition, event.activation);
+      });
+      window.addEventListener('pagereveal', event => {
+        setTransitionDirection(event.viewTransition, window.navigation?.activation);
+      });
+    })();
+
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) document.documentElement.classList.add('no-anim');
     });

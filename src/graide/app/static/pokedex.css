@@ -54,6 +54,19 @@
   background: linear-gradient(145deg, #dd2539 0%, var(--shell-red) 48%, #ae0f2d 100%);
   box-shadow: inset 0 2px 0 #ffa4a47d, inset 0 -7px 0 var(--shell-edge), 0 18px 40px #41201e40;
 }
+.home-page .dex-shell {
+  width: min(76vw, 1280px);
+  min-height: 0;
+  max-height: 84dvh;
+  margin: 0;
+  padding-block: calc(clamp(10px, 2vw, 32px) / 2);
+}
+@media (width < 1100px), (height < 650px) {
+  .home-page .dex-shell {
+    max-height: none;
+    margin-block: clamp(8px, 2vw, 32px);
+  }
+}
 .dex-shell .site-header { border: 0; background: transparent; color: #fff6ee; }
 .dex-shell ::selection { color: var(--screen-deep); background: var(--screen-green); }
 .dex-shell p { text-wrap: pretty; }
@@ -66,6 +79,8 @@
   padding: 0 0 var(--dex-block-space);
 }
 .dex-shell .topbar > :last-child:not(.brand) { justify-self: end; }
+.home-page .dex-shell .topbar { padding-bottom: clamp(6px, 1cqi, 14px); }
+.home-page .dex-shell #debug-toggle { min-height: 36px; padding-block: 5px; }
 .dex-shell .brand { font-size: clamp(1.2rem, 2.6cqi, 2.6rem); color: #fff8ef; letter-spacing: -.035em; }
 .dex-shell .connection, .dex-shell .connection.connected {
   color: var(--screen-ink);
@@ -108,7 +123,7 @@
 .dex-shell > main:not(.home-layout) { padding: var(--dex-block-space) var(--dex-space); }
 .dex-shell #scan { gap: var(--dex-block-space); }
 .dex-shell #scan.phone-scan { max-width: 680px; }
-.dex-shell .start-layout { height: 100%; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--dex-block-space); }
+.dex-shell .start-layout { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--dex-block-space); }
 .dex-shell .intro { justify-content: center; padding: var(--dex-block-space) var(--dex-space); gap: var(--dex-block-space); }
 .dex-shell .intro h1, .dex-shell .scan-heading h1 { font-size: clamp(2rem, 5cqi, 5rem); }
 .dex-shell .intro h1 { color: var(--screen-ink); }
@@ -120,7 +135,6 @@
   .dex-shell .start-layout {
     grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
     gap: var(--dex-space);
-    padding-block: clamp(0px, calc(10dvh - 74px), 24px);
   }
 }
 @container dex (width < 760px) {
@@ -128,17 +142,19 @@
 }
 
 .dex-shell .sample-sheet {
-  display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  --sample-gap: clamp(8px, 1.2cqi, 16px);
+  --caption-gap: clamp(6px, .8cqi, 10px);
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  align-content: start;
-  padding: min(var(--dex-block-space), 1.2dvh) var(--dex-space);
+  gap: var(--sample-gap);
+  padding: 0 var(--dex-space) var(--sample-gap);
   border: 6px solid var(--bezel);
   color: var(--screen-ink);
 }
 .dex-shell .sample-sheet figcaption {
-  padding: 0 0 clamp(4px, .7dvh, 8px);
-  margin: 0;
+  padding: clamp(10px, 1.2cqi, 16px) 0 0;
+  margin: 0 0 calc(var(--caption-gap) - var(--sample-gap));
   border: 0;
   font-family: var(--led-type);
   font-size: .6875rem;
@@ -150,10 +166,10 @@
   isolation: isolate;
   overflow: hidden;
   gap: var(--dex-space);
-  padding: min(var(--dex-block-space), .8dvh) var(--dex-space);
+  padding: var(--sample-gap) var(--dex-space) 0;
 }
 .dex-shell .sample { z-index: 1; transform: none; }
-.sample-frame { position: relative; width: min(100%, clamp(110px, 18cqi, 300px), 25.5dvh); margin-inline: auto; padding: 5px; }
+.sample-frame { position: relative; width: min(100%, clamp(110px, 20cqi, 280px), 32dvh); margin-inline: auto; padding: 5px; }
 .dex-shell .sample img { border-radius: 5px; box-shadow: none; }
 .dex-shell .frame-corners > span { border-color: var(--screen-green); }
 .sample-frame .frame-corners { inset: 0; }
@@ -172,10 +188,10 @@
   pointer-events: none;
 }
 .dex-sweep::before { content: ""; display: block; height: 2px; background: var(--screen-green); box-shadow: 0 0 12px 2px #79ffa46b; }
-.sample-pair > .dex-sweep { display: block; animation: dex-scan 4s ease-in-out infinite alternate; }
+.sample-pair > .dex-sweep { display: block; inset-block: 0 4px; animation: dex-scan 4s ease-in-out infinite alternate; }
 @keyframes dex-scan {
-  from { transform: translateY(7%); }
-  to { transform: translateY(92%); }
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(100% - 2px)); }
 }
 
 .sample-readout {
@@ -237,6 +253,9 @@
 .dex-buttons { display: flex; gap: 9px; margin-left: auto; }
 .dex-buttons span { display: grid; place-items: center; width: clamp(24px, 3.5cqi, 56px); aspect-ratio: 1; border-radius: 50%; background: #231e27; color: #e8d9d7; font-weight: 700; font-size: .83rem; }
 .dex-speaker { width: 57px; height: 19px; border-block: 3px solid #650b20; background: linear-gradient(transparent 42%, #650b20 42% 63%, transparent 63%); }
+.home-page .dex-controls { padding-top: clamp(5px, .75cqi, 10px); }
+.home-page .dex-dpad, .home-page .dex-buttons span { width: clamp(22px, 2.8cqi, 44px); }
+.home-page .dex-speaker { height: clamp(12px, 1.2cqi, 16px); }
 
 .dex-shell button, .dex-shell .file-control.primary { color: #28200b; }
 .dex-shell .secondary, .dex-shell .file-control:not(.primary) { color: var(--screen-ink); }
@@ -268,6 +287,7 @@ body {
   isolation: isolate;
   background: radial-gradient(#81766540 .8px, transparent 1px) 0 0 / 12px 12px, var(--shell-surround);
 }
+body.home-page { display: grid; min-height: 100dvh; place-items: center; }
 .poke-ball {
   display: inline-block;
   position: relative;
@@ -308,20 +328,44 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   :root { view-transition-name: none; }
   body:is(.home-page, :has(.desktop-scan)) .dex-shell { view-transition-name: dex-shell; }
-  body:is(.home-page, :has(.desktop-scan)) .dex-shell > main { view-transition-name: dex-screen; }
+  .home-page .intro, body:has(.desktop-scan) .dex-shell > main { view-transition-name: dex-screen; }
+  .home-page .sample-sheet { view-transition-name: dex-example; }
+
   ::view-transition-group(dex-shell), ::view-transition-group(dex-screen),
+  ::view-transition-group(dex-example) {
+    animation-duration: 450ms;
+    animation-timing-function: cubic-bezier(.2, .8, .2, 1);
+  }
   ::view-transition-old(dex-shell), ::view-transition-new(dex-shell) { animation: none; }
   ::view-transition-old(dex-shell) { display: none; }
-  /* Keep the two screen snapshots fully opaque together during the crossfade. */
-  ::view-transition-old(dex-screen) { animation: dex-screen-out 180ms linear both; mix-blend-mode: plus-lighter; }
-  ::view-transition-new(dex-screen) { animation: dex-screen-in 180ms linear both; mix-blend-mode: plus-lighter; }
-  :root.no-anim::view-transition-old(dex-screen) { display: none; }
-  :root.no-anim::view-transition-new(dex-screen) { animation: none; }
+  ::view-transition-image-pair(dex-screen) {
+    overflow: clip;
+    border-radius: 16px;
+    background:
+      linear-gradient(transparent, #84f6a82e, transparent) 0 -25% / 100% 16% no-repeat,
+      repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 4px),
+      var(--screen);
+    box-shadow: inset 0 0 0 4px var(--screen-deep);
+  }
+  ::view-transition-old(dex-screen) { animation: dex-screen-out 120ms ease-out both; }
+  ::view-transition-new(dex-screen) { animation: dex-screen-in 200ms ease-out 250ms both; }
+  ::view-transition-old(dex-example) { animation: dex-screen-out 150ms ease-out both; }
+  ::view-transition-new(dex-example) { animation: dex-screen-in 150ms ease-out 300ms both; }
+  :active-view-transition-type(forward)::view-transition-image-pair(dex-screen) {
+    animation: dex-entry-sweep 300ms ease-out 55ms both;
+  }
+  :active-view-transition-type(back)::view-transition-old(dex-screen) {
+    animation: dex-screen-out 200ms ease-in 0ms both;
+  }
+  :active-view-transition-type(back)::view-transition-new(dex-screen) {
+    animation: dex-screen-in 120ms ease-out 330ms both;
+  }
   #scan-status[data-tone="working"], #scan-status[data-tone="warning"],
   #results:not([hidden]) { animation: screen-arrive 240ms ease-out; }
 }
 @keyframes dex-screen-out { to { opacity: 0; } }
 @keyframes dex-screen-in { from { opacity: 0; } }
+@keyframes dex-entry-sweep { to { background-position: 0 125%, 0 0; } }
 .no-anim .dex-shell, .no-anim .dex-shell * { animation: none !important; transition: none !important; }
 @keyframes screen-arrive {
   from { opacity: .45; transform: translateY(6px); }

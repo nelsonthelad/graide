@@ -50,7 +50,7 @@
           <h2 id="your-card-heading">Upload</h2>
           <p class="secondary-text">Front, then back</p>
         </div>
-        <div id="drop-photos" class="file-drop">
+        <div id="drop-photos" class="file-drop" hidden>
           {{ icon('upload', 18) }}
           <p>Drop photos here</p>
           <label id="choose-photos" class="file-control">
@@ -60,9 +60,8 @@
           <span class="secondary-text">JPG/PNG · 12 MB</span>
         </div>
         <p id="choose-error" class="error" role="alert" hidden></p>
-        <div class="card-type desktop-card-type">
+        <div class="card-type desktop-card-type" hidden>
           <span id="card-type-label">Card type</span>
-          <p id="photo-source-note" class="secondary-text" hidden></p>
           <select name="source" aria-labelledby="card-type-label" hidden>
             <option value="phone_raw">Raw card</option>
             <option value="phone_slab">PSA slab</option>
@@ -95,6 +94,7 @@
           {% endfor %}
         </div>
         <p class="secondary-text">All 4 corners · dark background · even light</p>
+        <p id="photo-source-note" class="secondary-text" hidden></p>
         <p id="upload-message" role="status" hidden></p>
         <button id="submit-photos" type="submit" disabled>Grade card {{ icon('arrow', 17) }}</button>
       </form>
