@@ -31,13 +31,13 @@ colors:
   error: "#ffc2b8"
 typography:
   display:
-    fontFamily: 'Sora, "Segoe UI", system-ui, sans-serif'
+    fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif'
     fontSize: "clamp(2.2rem, 4.3vw, 3.85rem)"
     fontWeight: 600
     lineHeight: 1.05
     letterSpacing: "-.04em"
   headline:
-    fontFamily: 'Sora, "Segoe UI", system-ui, sans-serif'
+    fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif'
     fontSize: "clamp(2rem, 4.4vw, 3.25rem)"
     fontWeight: 600
     lineHeight: 1.12
@@ -171,7 +171,7 @@ Collectors start with the yellow action and read grades and readouts in green. F
 
 ## Typography
 
-Use locally hosted Sora (600) for the wordmark and primary headings. Segoe UI and the system sans-serif fallback carry instructions, controls, evidence, and market prices. Align probability percentages and prices with tabular numerals.
+Use locally hosted Inter for primary headings, instructions, controls, evidence, and market prices, with a system sans-serif fallback. Align probability percentages and prices with tabular numerals.
 
 Use locally hosted Press Start 2P for the grade, example captions, side labels, and short processing labels. Keep it to brief text with generous line height. The font ships under the SIL Open Font License 1.1, with the license beside the font file.
 
