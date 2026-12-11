@@ -67,9 +67,10 @@ supported Windows 11 systems can also expose the server to the LAN. See
    laptop stays on the same scan.
 5. Keep the first pair that passes grading as the rehearsal pair. Record the
    shared storage location for both JPEGs, the checkpoint location/version, the
-   phone and browser tested, and the resulting capture ID here. The repo
-   currently has no verified real photo pair or trained checkpoint. The pytest
-   fixtures generate synthetic images for upload and handoff checks.
+   phone and browser tested, and the resulting capture ID here. The
+   [bundled checkpoints](../../models/trained/README.md) are available from a
+   clone. The pytest fixtures use synthetic images for upload and handoff
+   checks.
 
 ## Shared pipeline handoff
 

@@ -30,9 +30,19 @@ preprocessing runs that lack the manifest or per-side fingerprints.
 ## Train in Colab
 
 Select a GPU runtime and make the pilot bundle and a persistent run folder
-available in Colab. Check out Graide, switch to the repository root, and
-follow the [locked CUDA setup](../../README.md#nvidia-gpu-and-colab). Run
-these commands in a `%%bash` cell, setting the paths to your bundle:
+available in Colab. Check out GrAIde and switch to the repository root.
+Install uv 0.10.12 with `%pip install uv==0.10.12`. Use an x86-64 Linux
+runtime with an NVIDIA driver compatible with CUDA 12.8. To verify the
+locked GPU setup, run this in a `%%bash` cell:
+
+```bash
+export UV_PROJECT_ENVIRONMENT=venv
+uv sync --locked --extra cuda --no-dev
+uv run --no-sync python -c 'import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())'
+```
+
+Run the training commands in another `%%bash` cell, setting the paths to
+your bundle:
 
 ```bash
 set -e

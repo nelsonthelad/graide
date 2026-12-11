@@ -79,7 +79,6 @@ svg { flex: none; vertical-align: middle; }
   font-weight: 600;
   letter-spacing: -.035em;
 }
-.brand svg { box-sizing: content-box; padding: 6px; border-radius: 9px; color: #fff; background: var(--action); }
 .connection {
   display: flex;
   align-items: center;
@@ -89,7 +88,6 @@ svg { flex: none; vertical-align: middle; }
   font-weight: 600;
 }
 .connection.connected { color: #23604b; }
-.connection:not(.connected) .phone-connected, .connection.connected .phone-disconnected { display: none; }
 
 main { padding-block: clamp(26px, 4.2vw, 52px) 56px; }
 .home-layout { min-height: calc(100svh - 71px); padding-block: clamp(32px, 6vw, 92px) 56px; overflow: clip; }
