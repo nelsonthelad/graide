@@ -6,6 +6,9 @@ certificates, 20 per grade from PSA 6 through 10. Its entries are leads for
 verification. Use the [v1 manifest contract](card-data-schema.md) for handoff
 to preprocessing and evaluation.
 
+See the [reproduction guide](../reproduction.md) for the two dataset snapshots
+and the commands used after acquisition.
+
 ## Collect through the PSA API
 
 Set `PSA_API_TOKEN` in the local `.env` after enabling Public API access on

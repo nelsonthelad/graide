@@ -30,25 +30,8 @@ The bundled forest checkpoint comes from the earlier 82-card pilot.
 Phone photos are adjusted using 16 tray photos of raw cards
 (`--photo-reference`), which shifted photo grades by about +1.8.
 
-## Rebuilding
+## Rebuilding and running
 
-```bash
-python scripts/collect_psa_pilot.py import --bundle <bundle_all.csv> --target 166
-python scripts/psa_scan_overrides.py --manifest data/manifests/psa_pilot.v1.jsonl --data-root data \
-  --fixes data/annotations/psa-scan-edge-fixes.v2.json --output data/annotations/psa-scan-overrides.v2.json
-python -m graide.preprocessing --manifest data/manifests/psa_pilot.v1.jsonl --data-root data \
-  --output-dir data/interim --overrides data/annotations/psa-scan-overrides.v2.json
-python -m graide.features train --manifest data/manifests/psa_pilot.v1.jsonl \
-  --preprocessing-summary data/interim/<run>/summary.json \
-  --output models/trained/grade-v3.joblib --report results/metrics/grade-v3.json \
-  --photo-reference data/interim/photo-reference
-```
-
-`resnet18-pilot-v1` comes from `python -m graide.models train ... --device cpu`
-on the 82-card manifest and its seed-42 split (see `training.json`).
-
-## Running the demo
-
-```bash
-python -m graide.app --checkpoint models/trained/grade-v3.joblib
-```
+See the [reproduction guide](../../docs/reproduction.md) for data requirements,
+preprocessing, training, evaluation and inference. Run `./graide run` from
+the repository root to start the default demo after building.
