@@ -7,7 +7,7 @@ annotations.
 
 ```sh
 uv run --no-sync python -m graide.preprocessing \
-  --manifest data/manifests/pilot.v1.jsonl \
+  --manifest data/manifests/psa_pilot.v1.jsonl \
   --data-root data \
   --output-dir data/interim
 ```
@@ -72,7 +72,7 @@ stored raster. Every override is marked `manual` in the output metadata.
 
 ### Official PSA scans
 
-The general detector often locks onto the label, the slab's outer edge or the
+In the original 82-card pilot, the general detector often locked onto the label, the slab's outer edge or the
 walls of the recess in official PSA scans, so only 15 of the first 82 pairs
 came out ready. `graide.preprocessing.psa_scan` handles these scans instead.
 The recess sits in nearly the same place in every slab-cropped scan, so each
@@ -87,6 +87,9 @@ uv run --no-sync python scripts/psa_scan_overrides.py \
   --fixes data/annotations/psa-scan-edge-fixes.v1.json \
   --output data/annotations/psa-scan-overrides.v1.json
 ```
+
+The command above illustrates the pilot's v1 corrections. For the expanded
+manifest, use the v2 fixes and overrides.
 
 The script writes the corners in the overrides format above and a review
 sheet in `data/interim/` with each side's four edge midpoints zoomed in. The

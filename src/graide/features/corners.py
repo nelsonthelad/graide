@@ -68,13 +68,25 @@ def patches(image, starts):
     ]
 
 
+class CornerModelError(RuntimeError):
+    """The feature extractor could not be initialized."""
+
+
 def _net():
     global _network
     if _network is None:
-        import torch
-        from torchvision.models import ResNet18_Weights, resnet18
+        try:
+            import torch
+            from torchvision.models import ResNet18_Weights, resnet18
 
-        model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
+            model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
+        except ImportError as exc:
+            raise CornerModelError("Run ./graide build to install Torch and TorchVision.") from exc
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise CornerModelError(
+                "Could not initialize ResNet-18. Check your internet connection and "
+                "Torch cache permissions, then retry grading."
+            ) from exc
         model.fc = torch.nn.Identity()
         model.eval()
         _network = model
@@ -82,6 +94,7 @@ def _net():
 
 
 def embed(crops):
+    model = _net()
     import torch
 
     batch = np.stack(
@@ -97,7 +110,7 @@ def embed(crops):
     )
     tensor = torch.from_numpy((batch - _MEAN) / _STD).permute(0, 3, 1, 2)
     with torch.no_grad():
-        return _net()(tensor).numpy()
+        return model(tensor).numpy()
 
 
 def side_crops(image):

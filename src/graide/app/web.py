@@ -37,8 +37,8 @@ STAGE_MESSAGES = {
     "saving": "Saving the original photos.",
     "queued": "Photos saved. Waiting to preprocess.",
     "preprocessing": "Isolating the card on both sides.",
-    "checkpoint": "Loading the paired model checkpoint.",
-    "grading": "Predicting the grade.",
+    "checkpoint": "Loading the grading checkpoint.",
+    "grading": "Evaluating the card. The first grade may download ResNet-18 weights.",
     "complete": "Grading complete.",
     "failed": "This scan needs attention.",
 }

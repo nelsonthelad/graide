@@ -60,7 +60,7 @@ supported Windows 11 systems can also expose the server to the LAN. See
    **Upload both photos** on the phone. Confirm the laptop keeps the pair
    visible and shows the saved capture ID. Check the capture folder for both
    originals and `capture.json`.
-4. With the paired checkpoint and preprocessing installed, complete a scan
+4. With the bundled checkpoint and preprocessing installed, complete a scan
    and confirm that both devices show the same predicted grade, all five
    probabilities, and any available explanations and overlays. If either side
    fails card isolation, replace the marked side and submit again while the
@@ -81,8 +81,7 @@ photo root and SHA-256 digest. Use the [manifest schema](card-data-schema.md)
 for dataset exports. Imported captures may have unknown physical and printed
 card identity and no known PSA grade.
 
-The [grading adapter](../../src/graide/app/grading.py) expects these shared entry
-points. Adapt the calls in that module when the upstream interfaces land.
+The [grading adapter](../../src/graide/app/grading.py) uses these shared entry points.
 
 - `graide.preprocessing.preprocess_capture` receives the capture ID, output
   directory, a path for each side, and the selected raw-card or slab source.
@@ -90,8 +89,9 @@ points. Adapt the calls in that module when the upstream interfaces land.
   guidance. The app preprocesses before checking for model weights, so a
   checkpoint is only needed after both sides pass. See the
   [preprocessing runbook](card-preprocessing.md) for outputs and limitations.
-- `graide.models.load_paired_model(checkpoint, device="cpu")` returns a callable
-  that accepts the rectified front and back paths in that order. It returns
+- `graide.features.model.load_grade_model` handles bundled joblib models and
+  `graide.models.load_paired_model` handles paired PyTorch checkpoints. Each
+  returns a callable that accepts the rectified front and back paths in order. It returns
   `probabilities` keyed by `6_or_below`, `7`, `8`, `9`, and `10`.
 - Either stage may return a `criteria` list of explanations and an
   `annotations` list of objects with `caption` and `path` for generated

@@ -290,7 +290,7 @@ def test_offline_uses_an_older_saved_answer(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
-def test_manual_prices_match_the_number_when_ocr_misreads_the_name(tmp_path):
+def test_manual_prices_require_identity_in_addition_to_collector_number(tmp_path):
     path = tmp_path / "manual.csv"
     path.write_text(
         "query,name,set_name,raw,psa6,psa7,psa8,psa9,psa10,source\n"
@@ -298,8 +298,21 @@ def test_manual_prices_match_the_number_when_ocr_misreads_the_name(tmp_path):
         "bloodmoon ursaluna ex,Bloodmoon Ursaluna ex,Set,3,,,,20,60,hand\n",
         encoding="utf-8",
     )
-    assert manual_prices("61/088", path).name == "Raticate"
-    assert manual_prices("Ratcate 61/88", path).name == "Raticate"
+    assert manual_prices("Raticate 061 / 088", path).name == "Raticate"
+    assert manual_prices("61/088", path) is None
+    assert manual_prices("Ratcate 61/88", path) is None
+    assert manual_prices("Pikachu 61/88", path) is None
     assert manual_prices("Pikachu 62/088", path) is None
     assert manual_prices("Bloodmoon Ursaluna", path).name == "Bloodmoon Ursaluna ex"
     assert manual_prices("ex", path) is None
+
+def test_manual_prices_disambiguate_variants(tmp_path):
+    path = tmp_path / "manual.csv"
+    path.write_text(
+        "query,name,set_name,raw\n"
+        "Riolu 76/132 normal,Riolu,Set,1\n"
+        "Riolu 76/132 reverse,Riolu,Set,3\n",
+        encoding="utf-8",
+    )
+    assert manual_prices("Riolu 76/132", path) is None
+    assert manual_prices("Riolu 076/132 reverse", path).raw.median_usd == 3

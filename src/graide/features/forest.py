@@ -2,10 +2,10 @@
 
 Train on every ready pair in a preprocessing run:
 
-    python -m graide.features train \
+    python -m graide.features.forest train \
         --manifest data/manifests/psa_pilot.v1.jsonl \
         --preprocessing-summary data/interim/<run>/summary.json \
-        --output models/trained/forest-v1.joblib \
+        --output results/forest-reproduction.joblib \
         --report results/metrics/forest-v1.json
 
 With only 82 cards, a single 12-card test set is too noisy, so the report
@@ -31,7 +31,7 @@ from ..config import GRADE_CLASSES
 from . import FEATURE_NAMES, feature_vector, measure_card
 
 FORMAT = "graide-forest-v1"
-# Centering was the only measurement that beat guessing on the PSA pilot (see the report).
+# Use the four centering offsets selected for the historical forest checkpoint.
 MODEL_FEATURES = ("front_lr_off", "front_tb_off", "back_lr_off", "back_tb_off")
 CAP_WEIGHT = 0.25
 

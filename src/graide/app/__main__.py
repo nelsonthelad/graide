@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from werkzeug.serving import make_server
+
 from .lan import find_lan_address
 from .web import create_app
 
@@ -70,9 +72,15 @@ def main(
                 file=sys.stderr,
             )
 
-    create_app(checkpoint=args.checkpoint, lan_url=lan_url).run(
-        host=host, port=args.port, debug=False, use_reloader=False
-    )
+    app = create_app(checkpoint=args.checkpoint, lan_url=lan_url)
+    try:
+        server = make_server(host, args.port, app, threaded=True)
+        # Let in-flight OCR and other requests finish before native libraries shut down.
+        server.daemon_threads = False
+        server.log_startup()
+        server.serve_forever()
+    finally:
+        app.extensions["grading_executor"].shutdown()
 
 
 if __name__ == "__main__":

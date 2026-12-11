@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .. import preprocessing
 from ..config import GRADE_CLASSES
+from ..features.corners import CornerModelError
 from .capture import SIDES, Capture
 
 GRADE_LABELS = ("6 or below", "7", "8", "9", "10")
@@ -72,16 +73,13 @@ def grade_capture(
         for side in SIDES
     }
 
-    if capture.debug:
-        set_stage("checkpoint")
+    set_stage("checkpoint")
     if checkpoint is None or not checkpoint.is_file():
         raise GradingError(
             "Start GrAIde with --checkpoint and the path to a saved model (.pt or .joblib).",
             title="Grading unavailable: model weights not found",
         )
 
-    if not capture.debug:
-        set_stage("grading")
     try:
         if checkpoint.suffix == ".joblib":
             # Grade model: corner features and PSA's centering rules, with an evidence image.
@@ -105,9 +103,11 @@ def grade_capture(
         raise GradingError(
             "The checkpoint could not be loaded. Check that it is a saved GrAIde model."
         ) from exc
-    if capture.debug:
-        set_stage("grading")
-    prediction = predict(rectified["front"], rectified["back"])
+    set_stage("grading")
+    try:
+        prediction = predict(rectified["front"], rectified["back"])
+    except CornerModelError as exc:
+        raise GradingError(str(exc), title="Feature extractor unavailable") from exc
     probabilities = prediction["probabilities"]
     values = [float(probabilities[key]) for key in GRADE_CLASSES]
     if any(

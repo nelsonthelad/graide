@@ -16,6 +16,11 @@ __pycache__/
 .env.*
 !.env.example
 
+# Private inputs and derived artifacts
+/.local-data/
+/data/splits/*
+/results/
+
 # Bulk image data and derived inputs
 /data/raw/psa_scans/*
 /data/raw/phone_photos/*
@@ -27,11 +32,6 @@ __pycache__/
 # Model artifacts
 /models/checkpoints/*
 /models/trained/*
-
-# Generated outputs
-/results/metrics/*
-/results/predictions/*
-/results/visualizations/*
 
 # Trained models we demo and report on are committed (see models/trained/README.md).
 !/models/trained/README.md

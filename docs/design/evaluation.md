@@ -77,4 +77,4 @@ holdout and empty-training path. Use a separate output path for it.
 `tests/test_evaluation.py` builds a larger synthetic dataset and exercises
 all three main partitions, duplicate-image grouping, frozen split checks,
 and hand-computed metrics. Synthetic runs provide implementation checks
-while the real pilot is pending.
+using fixtures whose images can be redistributed.

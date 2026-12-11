@@ -185,53 +185,70 @@ def query_variants(query: str) -> list[str]:
 # ---- manual prices ----
 
 
+_COLLECTOR_NUMBER = re.compile(r"\b(\d+)\s*/\s*(\d+)\b")
+
+
 def _normalise(query: str) -> str:
-    """Lower case, single spaces, and no leading zeros in numbers ("020/191" -> "20/191")."""
+    """Lower case, single spaces and no leading zeros in collector numbers."""
     text = " ".join(query.lower().split())
+    text = _COLLECTOR_NUMBER.sub(lambda m: f"{int(m[1])}/{int(m[2])}", text)
     return re.sub(r"\b0+(\d)", r"\1", text)
 
 
-def _card_number(text: str) -> str | None:
-    match = re.search(r"(\d+)\s*/\s*(\d+)", text)
-    return f"{int(match.group(1))}/{int(match.group(2))}" if match else None
-
-
-def _matches(key: str, typed: str) -> bool:
-    """Same text, or the same card number: OCR often misreads the name but not "61/88"."""
-    if not key:
-        return False
-    if key == typed or key in typed:
-        return True
-    number = _card_number(typed)
-    if number:
-        return number == _card_number(key)
-    return len(typed) >= 4 and typed in key  # name read but no number, e.g. "bloodmoon ursaluna"
+def _card_identity(query: str) -> tuple[str, str | None]:
+    number = _COLLECTOR_NUMBER.search(query)
+    name = " ".join(_COLLECTOR_NUMBER.sub(" ", query).split())
+    return name, number[0] if number else None
 
 
 def manual_prices(query: str, path: Path = MANUAL_PRICES) -> CardPrices | None:
-    """A hand-entered row whose ``query`` appears in the typed card or has its number."""
+    """Return a unique saved identity match, preferring the full saved query."""
     if not path.is_file():
         return None
     typed = _normalise(query)
+    name, number = _card_identity(typed)
+    if not name:
+        return None
+    exact, partial = [], []
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             key = _normalise(row.get("query", ""))
-            if _matches(key, typed):
-                psa = {}
-                for g in range(1, 11):
-                    value = _number(row.get(f"psa{g}"))
-                    if value is not None:
-                        psa[g] = GradePrice(value)
-                raw = _number(row.get("raw"))
-                return CardPrices(
-                    card_id=f"manual:{key}",
-                    name=row.get("name", ""),
-                    set_name=row.get("set_name", ""),
-                    raw=GradePrice(raw) if raw is not None else None,
-                    psa=psa,
-                    source=row.get("source") or "entered by hand",
+            saved_name, saved_number = _card_identity(key)
+            if not saved_name:
+                continue
+            if typed == key:
+                exact.append((key, row))
+                continue
+            if number != saved_number:
+                continue
+            display_name, _ = _card_identity(_normalise(row.get("name", "")))
+            if any(
+                name == candidate
+                or (
+                    len(name.split()) >= 2
+                    and candidate.startswith(name + " ")
                 )
-    return None
+                for candidate in (saved_name, display_name)
+            ):
+                partial.append((key, row))
+    matches = exact or partial
+    if len(matches) != 1:
+        return None
+    key, row = matches[0]
+    psa = {}
+    for grade in range(1, 11):
+        value = _number(row.get(f"psa{grade}"))
+        if value is not None:
+            psa[grade] = GradePrice(value)
+    raw = _number(row.get("raw"))
+    return CardPrices(
+        card_id=f"manual:{key}",
+        name=row.get("name", ""),
+        set_name=row.get("set_name", ""),
+        raw=GradePrice(raw) if raw is not None else None,
+        psa=psa,
+        source=row.get("source") or "entered by hand",
+    )
 
 
 MANUAL_COLUMNS = ["query", "name", "set_name", "raw", *(f"psa{g}" for g in range(6, 11)), "source"]
