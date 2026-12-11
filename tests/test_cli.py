@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -20,23 +21,18 @@ from graide.app.grading import GradingError
     ],
 )
 def test_run_passes_checkpoint_and_server_options(monkeypatch, options, checkpoint):
-    class Demo:
-        def run(self, **kwargs):
-            assert kwargs == {
-                "host": "0.0.0.0",
-                "port": 8123,
-                "debug": False,
-                "use_reloader": False,
-            }
+    executor = Mock()
+    app = Mock(extensions={"grading_executor": executor})
+    server = Mock(daemon_threads=True)
+    create_app = Mock(return_value=app)
+    make_server = Mock(return_value=server)
 
-    def create_app(**kwargs):
-        assert kwargs == {
-            "checkpoint": checkpoint,
-            "lan_url": "http://192.168.1.25:8123",
-        }
-        return Demo()
+    def serve():
+        assert server.daemon_threads is False
 
+    server.serve_forever.side_effect = serve
     monkeypatch.setattr(app_command, "create_app", create_app)
+    monkeypatch.setattr(app_command, "make_server", make_server)
     assert (
         cli.main(
             [
@@ -53,6 +49,13 @@ def test_run_passes_checkpoint_and_server_options(monkeypatch, options, checkpoi
         == 0
     )
 
+    create_app.assert_called_once_with(
+        checkpoint=checkpoint, lan_url="http://192.168.1.25:8123"
+    )
+    make_server.assert_called_once_with("0.0.0.0", 8123, app, threaded=True)
+    server.serve_forever.assert_called_once_with()
+    executor.shutdown.assert_called_once_with()
+
 
 @pytest.mark.parametrize(
     ("address", "host", "lan_url"),
@@ -62,18 +65,18 @@ def test_run_passes_checkpoint_and_server_options(monkeypatch, options, checkpoi
     ],
 )
 def test_run_sets_phone_origin_when_lan_available(monkeypatch, address, host, lan_url):
-    class Demo:
-        def run(self, **kwargs):
-            assert kwargs["host"] == host
-            assert kwargs["port"] == 8123
-
-    def create_app(**kwargs):
-        assert kwargs["lan_url"] == lan_url
-        return Demo()
+    app = Mock(extensions={"grading_executor": Mock()})
+    create_app = Mock(return_value=app)
+    make_server = Mock()
 
     monkeypatch.setattr(app_command, "find_lan_address", lambda: address)
     monkeypatch.setattr(app_command, "create_app", create_app)
+    monkeypatch.setattr(app_command, "make_server", make_server)
     assert cli.main(["run", "--port", "8123"]) == 0
+    create_app.assert_called_once_with(
+        checkpoint=cli.DEFAULT_CHECKPOINT, lan_url=lan_url
+    )
+    make_server.assert_called_once_with(host, 8123, app, threaded=True)
 
 
 def test_macos_lan_address_ignores_vpn_and_inactive_adapters(monkeypatch):
