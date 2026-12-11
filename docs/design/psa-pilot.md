@@ -102,8 +102,7 @@ unique printed identities, PSA requests, elapsed time, and measured new
 pairs per minute for that invocation. Save a copy of the acquisition report
 before a no-op rerun if you need both throughput and resume evidence.
 
-**Real pilot status on December 4, 2026.** Zero verified pairs, with no grade
-histogram or measured real throughput. The workspace had neither a configured
-PSA API token nor a verified local bundle. The next step is to configure the
-token and run the three-pair smoke test, or import a supplied bundle.
-Automated tests use synthetic images and saved-in-test responses.
+The first training pilot used 82 cards. The checked-in manifest describes the
+expanded 165-card dataset. This page retains the original acquisition protocol
+and its initial target of 50 pairs. Automated tests use synthetic images and
+recorded response fixtures.

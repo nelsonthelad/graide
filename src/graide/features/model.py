@@ -5,8 +5,8 @@ Train on every ready pair in a preprocessing run:
     python -m graide.features train \
         --manifest data/manifests/psa_pilot.v1.jsonl \
         --preprocessing-summary data/interim/<run>/summary.json \
-        --output models/trained/grade-v2.joblib \
-        --report results/metrics/grade-v2.json
+        --output results/grade-v3.joblib \
+        --report results/metrics/grade-v3.json
 
 How it works:
 
