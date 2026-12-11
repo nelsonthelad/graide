@@ -81,7 +81,6 @@ home directory and open the app in your usual Windows browser.
    ./graide run
    ```
 
-   Use a GitHub account with repository access if Git prompts you to sign in.
    The build installs Python 3.12 and the app's locked dependencies as needed.
    For later sessions, run `./graide run` from the same folder. Press
    **Ctrl+C** in the terminal to stop it.
@@ -107,11 +106,16 @@ lighting and alignment.
 
 <!-- readme-gen:start:example -->
 <details>
-<summary>See an example front and back photo pair</summary>
+<summary>Try the bundled Riolu example</summary>
 
 | Front | Back |
 | :---: | :---: |
 | <img src="src/graide/app/static/examples/riolu-front.jpg" alt="Front of a Riolu card in the GrAIde tray" width="220"> | <img src="src/graide/app/static/examples/riolu-back.jpg" alt="Back of the same card in the GrAIde tray" width="220"> |
+
+To try this pair in the browser, download both photos, start a scan and
+upload them as a **Raw** card. The example produces an estimated PSA 7
+with the bundled checkpoint. [View screenshots of the scan, grading
+evidence and PDF.](docs/demo/README.md)
 
 </details>
 <!-- readme-gen:end:example -->
@@ -161,7 +165,7 @@ GrAIde shows available prices in **USD** and can use
 |---|---|
 | `uv` is missing or the wrong version | Install uv 0.10.12, reopen the terminal, and check `uv --version`. |
 | The launcher says to build first | Run `./graide build` from the checkout. On Windows, use Ubuntu under WSL. |
-| The first scan is stuck loading the model | Try grading one card while connected to the internet so the feature-extraction weights can download. Check the terminal for an error if it still fails. |
+| The first scan is stuck loading the model | Keep internet access available for the first weight download. If initialization fails, check your Torch cache permissions and use **Retry grading**. |
 | Port 8000 is in use | Run `./graide run --port 8001` and open [http://localhost:8001](http://localhost:8001). |
 | One side needs a retake | Keep the card flat and in focus. Leave space around the corners and move the light if glare hides an edge. |
 | You only need desktop uploads | Use `./graide run --host 127.0.0.1` to listen on this computer only. |
@@ -176,10 +180,13 @@ you want to keep the result.
 After building, you can also grade a local photo pair without opening the browser:
 
 ```sh
-./graide grade --front front.jpg --back back.jpg
+./graide grade \
+  --front src/graide/app/static/examples/riolu-front.jpg \
+  --back src/graide/app/static/examples/riolu-back.jpg
 ```
 
-Use `--source phone_slab` for a slab. The command prints the grade estimate
+Replace the two paths with your own images to grade another card. Use
+`--source phone_slab` for a slab. The command prints the grade estimate
 and saves grading artifacts under `results/predictions/cli/`.
 
 ## Technical documentation

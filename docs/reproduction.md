@@ -44,8 +44,8 @@ Follow the [installation guide](../README.md#install-and-run) using uv
 root. The images are external. For exact reproduction, get the original
 `raw/psa_scans/pilot/` directory from the team and keep it under an external
 data root with the same relative paths and hashes as the public manifest.
-The original 82-card manifest is available in Git at `85f01ed`. Its exact
-split and preprocessing summary are separate artifacts fingerprinted in
+The original 82-card manifest is available in Git at `85f01ed`. Its CRLF checkout bytes match the manifest fingerprint from the original
+paired run. The split and preprocessing summary are separately fingerprinted in
 the [training log](../models/trained/resnet18-pilot-v1/training.json).
 
 Alternatively, import a verified bundle to reconstruct a dataset. Supply the
@@ -137,3 +137,27 @@ test exercises training and evaluation on synthetic data.
 
 The first grade may download TorchVision's ImageNet weights. The example
 verifies the inference path and has no ground-truth PSA label.
+
+## Run the verification suites
+
+```sh
+UV_PROJECT_ENVIRONMENT=venv uv run --no-sync ruff check .
+UV_PROJECT_ENVIRONMENT=venv uv run --no-sync pytest -q
+GRAIDE_RUN_MODEL_INTEGRATION=1 UV_PROJECT_ENVIRONMENT=venv \
+  uv run --no-sync pytest -q tests/test_riolu_integration.py
+```
+
+The opt-in test uses the public Riolu pair, bundled checkpoint and ImageNet
+backbone. Torch caches the weights after the first successful download.
+This test sends no OCR or price requests. Run the separate browser check
+against a locally running `./graide run` to exercise desktop upload, PDF
+download and stale-price handling:
+
+```sh
+uv run --no-project --with playwright playwright install chromium
+uv run --no-project --with playwright python scripts/verify_browser.py
+```
+
+On Linux, Chromium also needs its [host libraries](https://playwright.dev/python/docs/browsers#install-system-dependencies).
+The browser check uses real grading and intercepts pricing responses during
+the race test so the test needs no PokeInvest key.
