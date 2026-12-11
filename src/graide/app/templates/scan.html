@@ -117,10 +117,10 @@
     </section>
   </div>
   {% else %}
-      <form id="photos" class="{{ 'capture-form panel' if is_phone else '' }}" hidden>
+      <form id="photos" class="capture-form panel" hidden>
         <div class="capture-instructions">
           <p>All 4 corners · dark background · even light</p>
-          {% if is_phone %}<p class="secondary-text">JPG/PNG · 12 MB max</p>{% endif %}
+          <p class="secondary-text">JPG/PNG · 12 MB max</p>
         </div>
         <label class="card-type">
           <span>Card type</span>
@@ -131,7 +131,7 @@
         </label>
         <div class="photo-grid">
         {% for side in sides %}
-          <fieldset data-side="{{ side }}"{% if is_phone %} data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}"{% endif %}>
+          <fieldset data-side="{{ side }}" data-share-preview="{{ url_for('share_preview', scan_id=scan_id, side=side) }}">
             <legend>{{ side | capitalize }}</legend>
             <div class="preview">
               <span class="placeholder">
@@ -142,12 +142,10 @@
               <img alt="{{ side | capitalize }} photo preview" hidden>
             </div>
             <div class="photo-actions">
-              {% if is_phone %}
               <label class="file-control primary">
                 Take photo
                 <input type="file" accept="image/*" capture="environment" aria-label="Take {{ side }} photo">
               </label>
-              {% endif %}
               <label class="file-control">
                 Choose file
                 <input type="file" accept="image/jpeg,image/png,image/heic,image/heif" aria-label="Choose {{ side }} photo">
@@ -160,7 +158,7 @@
         </div>
         <div class="capture-submit">
           <p id="upload-message" role="status" hidden></p>
-          <button id="submit-photos" type="submit">{{ 'Upload both photos' if is_phone else 'Grade card' }} {{ icon('arrow', 17) }}</button>
+          <button id="submit-photos" type="submit">Upload both photos {{ icon('arrow', 17) }}</button>
         </div>
       </form>
   {% endif %}
