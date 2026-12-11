@@ -182,6 +182,12 @@ After building, you can also grade a local photo pair without opening the browse
 Use `--source phone_slab` for a slab. The command prints the grade estimate
 and saves grading artifacts under `results/predictions/cli/`.
 
+## Technical documentation
+
+- [System architecture and machine learning methods](docs/architecture.md)
+- [Dataset and training reproduction](docs/reproduction.md)
+- [Evaluation results and limitations](docs/results/README.md)
+
 <!-- readme-gen:start:footer -->
 <div align="center">
   <p>COMP3106A · Fall 2026 · Eric Heynings, Nelson Daniels, and Zach Duaibes</p>
