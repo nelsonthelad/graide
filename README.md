@@ -1,14 +1,42 @@
-# GrAIde
+<!-- readme-gen:start:hero -->
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&amp;color=0:102720,62:a00b25,100:c8102e&amp;height=92&amp;section=header" alt="" width="100%">
+  <h1><img src="src/graide/app/static/graide-logo.png" alt="GrAIde" width="260"></h1>
+  <p><strong>Estimate a Pokémon card's PSA grade from two photos.</strong></p>
+</div>
+<!-- readme-gen:end:hero -->
 
-<img src="src/graide/app/static/graide-logo.png" alt="GrAIde logo" width="256">
+<!-- readme-gen:start:badges -->
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-102720?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/Grading-runs%20on%20CPU-c8102e?style=flat-square" alt="Grading runs on CPU">
+</p>
+<!-- readme-gen:end:badges -->
 
-GrAIde estimates a PSA grade for a Pokémon card from front and back photos.
-It shows grade probabilities, card measurements and available visual evidence,
-and lets you download a PDF of the grading result. It can also identify the
-card from its front photo and look up market prices.
+<p align="center">
+  <a href="#install-and-run">Install and run</a> ·
+  <a href="#scan-from-a-phone">Scan from a phone</a> ·
+  <a href="#look-up-market-prices">Market prices</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
-GrAIde is a student project. Use its grade estimate as a rough guide. See the
-[bundled model's evaluation and limitations](models/trained/README.md#grade-v3-results).
+GrAIde is a local, Pokédex-inspired scanner for Pokémon card collectors.
+Use it to inspect a card's condition before deciding whether to submit it
+for grading. Treat its estimate as a rough guide.
+[See the bundled model's evaluation and limitations.](models/trained/README.md#grade-v3-results)
+
+<!-- readme-gen:start:highlights -->
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Scan from your phone or computer</strong><br>Pair your phone with a QR code or upload both photos directly in your browser.</td>
+    <td width="50%" valign="top"><strong>Inspect the grading evidence</strong><br>See how the model scored each grade and review available measurements and overlays.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Check market prices</strong><br>Use the suggested card name and collector number to look up raw and graded prices.</td>
+    <td width="50%" valign="top"><strong>Keep a copy of the result</strong><br>Download a PDF with the estimate, grade probabilities, and available evidence.</td>
+  </tr>
+</table>
+<!-- readme-gen:end:highlights -->
 
 ## Install and run
 
@@ -77,6 +105,17 @@ saves HEIC and the browser can't open it, export the photo as JPEG. You can use
 the [optional camera holder](hardware/camera_holder/README.md) for repeatable
 lighting and alignment.
 
+<!-- readme-gen:start:example -->
+<details>
+<summary>See an example front and back photo pair</summary>
+
+| Front | Back |
+| :---: | :---: |
+| <img src="src/graide/app/static/examples/riolu-front.jpg" alt="Front of a Riolu card in the GrAIde tray" width="220"> | <img src="src/graide/app/static/examples/riolu-back.jpg" alt="Back of the same card in the GrAIde tray" width="220"> |
+
+</details>
+<!-- readme-gen:end:example -->
+
 ## Scan from a phone
 
 1. Connect the computer and phone to the same trusted Wi-Fi.
@@ -143,6 +182,9 @@ After building, you can also grade a local photo pair without opening the browse
 Use `--source phone_slab` for a slab. The command prints the grade estimate
 and saves grading artifacts under `results/predictions/cli/`.
 
----
-
-COMP3106A · Fall 2026 · Eric Heynings, Nelson Daniels, and Zach Duaibes.
+<!-- readme-gen:start:footer -->
+<div align="center">
+  <p>COMP3106A · Fall 2026 · Eric Heynings, Nelson Daniels, and Zach Duaibes</p>
+  <img src="https://capsule-render.vercel.app/api?type=waving&amp;color=0:102720,62:a00b25,100:c8102e&amp;height=76&amp;section=footer" alt="" width="100%">
+</div>
+<!-- readme-gen:end:footer -->

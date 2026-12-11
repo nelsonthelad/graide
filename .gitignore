@@ -16,31 +16,22 @@ __pycache__/
 .env.*
 !.env.example
 
-# Bulk image data and derived inputs (retain directory placeholders)
+# Bulk image data and derived inputs
 /data/raw/psa_scans/*
-!/data/raw/psa_scans/.gitkeep
 /data/raw/phone_photos/*
-!/data/raw/phone_photos/.gitkeep
 /data/raw/ebay_slabs/
 /data/raw/box_photos/
 /data/interim/*
-!/data/interim/.gitkeep
 /data/processed/*
-!/data/processed/.gitkeep
 
 # Model artifacts
 /models/checkpoints/*
-!/models/checkpoints/.gitkeep
 /models/trained/*
-!/models/trained/.gitkeep
 
 # Generated outputs
 /results/metrics/*
-!/results/metrics/.gitkeep
 /results/predictions/*
-!/results/predictions/.gitkeep
 /results/visualizations/*
-!/results/visualizations/.gitkeep
 
 # Trained models we demo and report on are committed (see models/trained/README.md).
 !/models/trained/README.md
