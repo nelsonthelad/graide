@@ -113,6 +113,16 @@ def _scores(pred, y):
     }
 
 
+def constant_baselines(y: np.ndarray) -> dict:
+    """Score the modal bin and the rounded mean bin against the supplied labels."""
+    return {
+        "always_most_common_grade": _scores(
+            np.full(len(y), np.bincount(y).argmax()), y
+        ),
+        "always_middle_grade": _scores(np.full(len(y), int(np.rint(y.mean()))), y),
+    }
+
+
 def _cross_validate(X, y, groups, make, regress, seeds=10):
     runs, residuals = [], []
     for seed in range(seeds):
@@ -166,7 +176,6 @@ def train(
             progress(f"  described {k}/{len(rows)} cards")
     X_corner, X_measure, y, groups = map(np.array, (X_corner, X_measure, y, groups))
 
-    middle = np.full(len(y), int(np.rint(y.mean())))
     corner = _cross_validate(X_corner, y, groups, lambda s: _ridge(), regress=True)
     rng = np.random.default_rng(0)
     shuffled = [
@@ -188,12 +197,7 @@ def train(
             GRADE_CLASSES[k]: int((y == k).sum()) for k in range(len(GRADE_CLASSES))
         },
         "evaluation": "5-fold cross-validation grouped by artwork, mean of 10 shuffles",
-        "baselines": {
-            "always_most_common_grade": _scores(
-                np.full(len(y), np.bincount(y).argmax()), y
-            ),
-            "always_middle_grade": _scores(middle, y),
-        },
+        "baselines": constant_baselines(y),
         "models": {
             "forest_on_centering": _cross_validate(
                 X_measure[:, CENTERING],
