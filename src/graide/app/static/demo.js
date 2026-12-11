@@ -731,6 +731,9 @@ form.addEventListener("submit", async (event) => {
 
 const priceForm = document.querySelector("#price-form");
 const priceMessage = document.querySelector("#price-message");
+const priceInput = document.querySelector("#price-card");
+const priceResult = document.querySelector("#price-result");
+let priceRequest = 0;
 
 function money(value) {
   return value == null ? "No recent sales" : "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -773,20 +776,23 @@ function renderPrices(summary) {
   } else {
     credit.textContent = `Prices ${summary.source}`;
   }
-  document.querySelector("#price-result").hidden = false;
+  priceResult.hidden = false;
 }
 
 async function lookUpPrices() {
+  const request = ++priceRequest;
   const button = priceForm.querySelector("button");
+  priceResult.hidden = true;
   button.disabled = true;
   showText(priceMessage, "Looking up prices...");
   try {
     const response = await fetch(scanPage.dataset.prices, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card: document.querySelector("#price-card").value }),
+      body: JSON.stringify({ card: priceInput.value }),
     });
     const body = await response.json();
+    if (request !== priceRequest) return;
     if (!response.ok) {
       showText(priceMessage, body.message || "Prices could not be loaded.");
       return;
@@ -794,9 +800,11 @@ async function lookUpPrices() {
     showText(priceMessage, "");
     renderPrices(body);
   } catch {
-    showText(priceMessage, "Prices could not be loaded. Check the connection.");
+    if (request === priceRequest) {
+      showText(priceMessage, "Prices could not be loaded. Check the connection.");
+    }
   } finally {
-    button.disabled = false;
+    if (request === priceRequest) button.disabled = false;
   }
 }
 
@@ -804,27 +812,35 @@ let identifyStarted = false;
 
 // After grading, read the card's name and number, fill the box and look up prices.
 async function identifyCard() {
-  const input = document.querySelector("#price-card");
-  if (!priceForm || identifyStarted || input.value.trim()) return;
+  if (!priceForm || identifyStarted || priceInput.value.trim()) return;
+  const request = priceRequest;
   identifyStarted = true;
   showText(priceMessage, "Reading the card's name and number...");
   try {
     const response = await fetch(scanPage.dataset.identify);
     const body = await response.json();
-    if (input.value.trim()) return;
+    if (request !== priceRequest || priceInput.value.trim()) return;
     const query = body.card?.query?.trim() || body.card?.name?.trim();
     if (!response.ok || !query) {
       showText(priceMessage, "Couldn't read the card. Type its name and number.");
       return;
     }
-    input.value = query;
+    priceInput.value = query;
     await lookUpPrices();
   } catch {
-    showText(priceMessage, "Couldn't read the card. Type its name and number.");
+    if (request === priceRequest) {
+      showText(priceMessage, "Couldn't read the card. Type its name and number.");
+    }
   }
 }
 
 if (priceForm) {
+  priceInput.addEventListener("input", () => {
+    ++priceRequest;
+    priceResult.hidden = true;
+    priceForm.querySelector("button").disabled = false;
+    showText(priceMessage, "");
+  });
   priceForm.addEventListener("submit", (event) => {
     event.preventDefault();
     lookUpPrices();

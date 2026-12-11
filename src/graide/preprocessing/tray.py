@@ -34,7 +34,12 @@ def find_tray_card(image, order_quad, *, on_failure=None):
         return False, None
     frame = order_quad(polygon.reshape(4, 2))
     h, w = light.shape
-    if (frame.min(axis=0) <= 2).any() or (frame.max(axis=0) >= (w - 3, h - 3)).any():
+    touching = np.r_[frame.min(axis=0) <= 2, frame.max(axis=0) >= (w - 3, h - 3)]
+    # Tray-normalized captures can fill the frame. Reject a partially clipped
+    # tray and verify the expected rim and cutouts below.
+    if touching.any() and (
+        not touching.all() or abs(w / h - TRAY_WIDTH / TRAY_HEIGHT) > 0.03
+    ):
         return False, None
 
     target = np.float32([

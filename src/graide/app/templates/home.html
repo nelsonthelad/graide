@@ -39,11 +39,11 @@
     <div class="sample-readout">
       <div class="example-grade">
         <p class="example-tag">EXAMPLE</p>
-        <strong>PSA 9 <span>· MINT</span></strong>
+        <strong>PSA 7 <span>· ESTIMATE</span></strong>
       </div>
-      <div class="example-meters" aria-hidden="true">
-        {% for label, value in (("Centering", 9), ("Corners", 8), ("Edges", 9), ("Surface", 9)) %}
-        <div><span>{{ label }}</span><span class="dex-blocks">{% for segment in range(10) %}<i{% if segment < value %} class="lit"{% endif %}></i>{% endfor %}</span></div>
+      <div class="example-meters" aria-label="Example grade probabilities">
+        {% for label, probability in (("PSA ≤6", 27), ("PSA 7", 34), ("PSA 8", 26), ("PSA 9", 12), ("PSA 10", 1)) %}
+        <div><span>{{ label }} · {{ probability }}%</span><span class="dex-blocks" aria-hidden="true">{% for segment in range(10) %}<i{% if segment * 10 + 5 <= probability %} class="lit"{% endif %}></i>{% endfor %}</span></div>
         {% endfor %}
       </div>
     </div>
