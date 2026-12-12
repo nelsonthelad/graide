@@ -104,6 +104,9 @@ saves HEIC and the browser can't open it, export the photo as JPEG. You can use
 the [optional camera holder](hardware/camera_holder/README.md) for repeatable
 lighting and alignment.
 
+To try a scan with the demo photos, download the [front](demo-photos/front.jpg)
+and [back](demo-photos/back.jpg) and upload them together.
+
 <!-- readme-gen:start:example -->
 <details>
 <summary>Try the bundled Riolu example</summary>
